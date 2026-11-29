@@ -13,7 +13,7 @@ import Icon from "./Icon";
 import { stockStatus } from "./StockBadge";
 import { peso } from "../lib/format";
 
-export default function Inventory({ data, notify, readOnly = false, canDelete = true }) {
+export default function Inventory({ data, notify, readOnly = false }) {
   const { products, categories } = data;
   const [category, setCategory] = useState("all");
   const [dialog, setDialog] = useState(null);
@@ -84,7 +84,6 @@ export default function Inventory({ data, notify, readOnly = false, canDelete = 
     close();
   };
   const removeProduct = () => {
-    if (!canDelete) return;
     data.deleteProduct(dialog.product.id);
     notify(`${dialog.product.name} deleted`);
     close();
@@ -113,7 +112,6 @@ export default function Inventory({ data, notify, readOnly = false, canDelete = 
     return ok;
   };
   const removeCategory = (c) => {
-    if (!canDelete) return;
     if (data.deleteCategory(c.id)) {
       if (category === c.name) setCategory("all");
       notify(`Category "${c.name}" deleted`);
@@ -158,7 +156,6 @@ export default function Inventory({ data, notify, readOnly = false, canDelete = 
         category={category}
         onView={(product) => setDialog({ type: "view", product })}
         readOnly={readOnly}
-        canDelete={canDelete}
         onEdit={(product) => setDialog({ type: "form", product })}
         onDelete={(product) => setDialog({ type: "delete", product })}
         onAddStock={(product) => setDialog({ type: "stock", product })}
@@ -192,7 +189,6 @@ export default function Inventory({ data, notify, readOnly = false, canDelete = 
         onAdd={data.addCategory}
         onRename={renameCategory}
         onDelete={removeCategory}
-        canDelete={canDelete}
         onClose={close}
       />
       <ImportProductsModal
