@@ -274,6 +274,20 @@ export default function useAdminData() {
       [id]: { ...a[id], timeOut: nowLabel() },
     }));
 
+  /* ---------- Requests ---------- */
+    const submitRequest = ({ by, text, reason }) =>
+    setRequests((rows) => [
+      {
+        id: `Q-${nextNumber(rows.map((r) => r.id), /^Q-(\d+)$/)}`,
+        by,
+        text,
+        reason,
+        status: "pending",
+        decidedAt: null,
+        sentAt: new Date().toISOString(),
+      },
+      ...rows,
+    ]);
   const decideRequest = (id, status) => {
     const req = requests.find((r) => r.id === id);
 
@@ -325,7 +339,7 @@ export default function useAdminData() {
     submitTransactionRequest,
     employees, addEmployee, updateEmployee, deleteEmployee,
     attendance, clockIn, clockOut,
-    requests, decideRequest,
+    requests, decideRequest, submitRequest,
     resetAll,
   };
 }

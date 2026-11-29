@@ -16,7 +16,8 @@ import Reports from "./components/Reports";
 import SalesReport from "./components/SalesReport";
 import RequestsPage from "./components/RequestsPage";
 import useAdminData from "./hooks/useAdminData";
-import MyRequests from './components/MyRequests'
+import MyRequests from './components/MyRequests';
+import { REQUEST_VIEWS } from "./data/requestViews";
 import { fullName } from "./lib/format";
 import { NAV, ROLES, DEMO_USER, users } from "./data/system";
 

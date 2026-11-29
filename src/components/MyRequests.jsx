@@ -1,8 +1,7 @@
-
 import { useState } from "react";
 import Panel from "./Panel";
 import Button from "./Button";
-import NewRequestModal from "./NewRequestModal";
+import Modal from "./Modal";
 
 const SHOW_DEMO = true;
 
@@ -19,18 +18,26 @@ const TABS = [
   ["all", "All"],
 ];
 
+const DEFAULT_TYPES = {
+  "Stock count adjustment": "Item and new count, e.g. PPR PIPE 1 32mm to 152",
+  "Void sale": "Receipt number, e.g. Receipt 0042",
+  "DTR correction": "Corrected time, e.g. 07:40 to 17:05",
+  Other: "What do you need?",
+};
+
+const DEFAULT_SUBTITLE =
+  "Requests you sent to the owner. Count adjustments, voids and DTR corrections appear here.";
+
 const stamp = (d) => {
   const date = d.toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
     year: "numeric",
   });
-
   const time = d.toLocaleTimeString("en-US", {
     hour: "numeric",
     minute: "2-digit",
   });
-
   return `${date} · ${time}`;
 };
 
@@ -85,8 +92,11 @@ const statusKey = (r) => {
   return STATUS[key] ? key : "pending";
 };
 
+const sentTime = (r) => Date.parse(r.sentAt) || 0;
+
 const th = "py-2 pr-4 font-semibold";
 const td = "py-3 pr-4 align-top";
+const label = "block text-sm font-semibold";
 const field = "rounded border border-line bg-surface px-3 py-2 text-ink";
 
 export default function MyRequests({
@@ -95,6 +105,9 @@ export default function MyRequests({
   user,
   onCreate,
   notify,
+  types = DEFAULT_TYPES,
+  subtitle = DEFAULT_SUBTITLE,
+  samples = DEFAULT_SAMPLES,
 }) {
   const [tab, setTab] = useState("all");
   const [query, setQuery] = useState("");
@@ -102,7 +115,6 @@ export default function MyRequests({
   const [created, setCreated] = useState([]);
 
   const name = user?.name;
-
   const mine = [
     ...created,
     ...requests.filter((r) => name && r.by === name),
@@ -115,36 +127,32 @@ export default function MyRequests({
       : mine.filter((r) => statusKey(r) === key).length;
 
   const q = query.trim().toLowerCase();
-
   const shown = mine.filter((r) => {
     const inTab = tab === "all" || statusKey(r) === tab;
     const words = `${r.id} ${r.text} ${r.reason} ${STATUS[statusKey(r)][0]}`;
-
     return inTab && (!q || words.toLowerCase().includes(q));
   });
 
   const send = (draft) => {
-    const now = new Date();
-
-    const req = {
-      id: `N-${now.getTime().toString(36).slice(-4).toUpperCase()}`,
+    const request = {
       by: name,
       text: `${draft.type}: ${draft.details}`,
       reason: draft.reason,
-      status: "pending",
-      time: now.getTime(),
     };
-
-    if (onCreate) {
-      onCreate(req);
-    } else {
-      setCreated((list) => [req, ...list]);
-    }
-
+    if (onCreate) onCreate(request);
+    else
+      setCreated((list) => [
+        {
+          ...request,
+          id: `N-${list.length + 1}`,
+          status: "pending",
+          sentAt: new Date().toISOString(),
+        },
+        ...list,
+      ]);
     setFormOpen(false);
     setTab("all");
     setQuery("");
-
     notify?.("Request sent to the owner");
   };
 
@@ -171,7 +179,6 @@ export default function MyRequests({
               </Button>
             ))}
           </div>
-
           <div className="ml-auto flex flex-wrap items-center gap-2">
             <input
               type="search"
@@ -181,7 +188,6 @@ export default function MyRequests({
               aria-label="Search requests"
               className={`${field} w-56`}
             />
-
             <Button variant="primary" onClick={() => setFormOpen(true)}>
               New request
             </Button>
@@ -198,11 +204,9 @@ export default function MyRequests({
                 <th className={th}>Status</th>
               </tr>
             </thead>
-
             <tbody>
               {shown.map((r) => {
                 const [statusLabel, tone] = STATUS[statusKey(r)];
-
                 return (
                   <tr
                     key={r.id}
@@ -212,13 +216,10 @@ export default function MyRequests({
                       <span className="text-muted">{r.id} · </span>
                       {r.text}
                     </td>
-
                     <td className={td}>{r.reason}</td>
-
                     <td className={`${td} whitespace-nowrap`}>
-                      {r.time ? stamp(new Date(r.time)) : (r.sent ?? "-")}
+                      {r.sentAt ? stamp(new Date(r.sentAt)) : "-"}
                     </td>
-
                     <td className={td}>
                       <span
                         className={`inline-block rounded-[3px] border border-current bg-current/10 px-2 text-xs font-semibold ${tone}`}
@@ -229,7 +230,6 @@ export default function MyRequests({
                   </tr>
                 );
               })}
-
               {shown.length === 0 && (
                 <tr>
                   <td colSpan={4} className="py-3.5 text-muted">
@@ -244,12 +244,85 @@ export default function MyRequests({
         </div>
       </Panel>
 
-      <NewRequestModal
+      <Modal
         open={formOpen}
         role={role}
         onClose={() => setFormOpen(false)}
-        onSubmit={send}
-      />
+      >
+        <RequestForm
+          types={types}
+          onCancel={() => setFormOpen(false)}
+          onSubmit={send}
+        />
+      </Modal>
     </>
+  );
+}
+
+function RequestForm({ types, onCancel, onSubmit }) {
+  const [type, setType] = useState(Object.keys(types)[0]);
+  const [details, setDetails] = useState("");
+  const [reason, setReason] = useState("");
+  const ready = Boolean(details.trim() && reason.trim());
+
+  const submit = (e) => {
+    e.preventDefault();
+    if (ready)
+      onSubmit({ type, details: details.trim(), reason: reason.trim() });
+  };
+
+  return (
+    <form onSubmit={submit}>
+      <label htmlFor="req-type" className={label}>
+        Request type
+      </label>
+      <select
+        id="req-type"
+        value={type}
+        onChange={(e) => setType(e.target.value)}
+        className={`${field} mt-1 w-full`}
+      >
+        {Object.keys(types).map((t) => (
+          <option key={t}>{t}</option>
+        ))}
+      </select>
+
+      <label htmlFor="req-details" className={`${label} mt-3`}>
+        Details
+      </label>
+      <input
+        id="req-details"
+        value={details}
+        onChange={(e) => setDetails(e.target.value)}
+        placeholder={types[type]}
+        className={`${field} mt-1 w-full`}
+      />
+
+      <label htmlFor="req-reason" className={`${label} mt-3`}>
+        Reason
+      </label>
+      <textarea
+        id="req-reason"
+        rows={3}
+        value={reason}
+        onChange={(e) => setReason(e.target.value)}
+        placeholder="Why is this needed?"
+        className={`${field} mt-1 w-full`}
+      />
+
+      <div className="mt-5 flex justify-end gap-2">
+        <Button type="button" variant="ghost" onClick={onCancel}>
+          Cancel
+        </Button>
+        <Button
+          type="submit"
+          variant="primary"
+          disabled={!ready}
+          className="disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          Send request
+        </Button>
+      </div>
+    </form>
   );
 }
