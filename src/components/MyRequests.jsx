@@ -1,7 +1,7 @@
 import { useState } from "react";
 import Panel from "./Panel";
 import Button from "./Button";
-import Modal from "./Modal";
+import NewRequestModal from "./NewRequestModal";
 
 const SHOW_DEMO = true;
 
@@ -92,8 +92,6 @@ const statusKey = (r) => {
   return STATUS[key] ? key : "pending";
 };
 
-const sentTime = (r) => Date.parse(r.sentAt) || 0;
-
 const th = "py-2 pr-4 font-semibold";
 const td = "py-3 pr-4 align-top";
 const label = "block text-sm font-semibold";
@@ -107,7 +105,6 @@ export default function MyRequests({
   notify,
   types = DEFAULT_TYPES,
   subtitle = DEFAULT_SUBTITLE,
-  samples = DEFAULT_SAMPLES,
 }) {
   const [tab, setTab] = useState("all");
   const [query, setQuery] = useState("");
@@ -118,7 +115,11 @@ export default function MyRequests({
   const mine = [
     ...created,
     ...requests.filter((r) => name && r.by === name),
-    ...(SHOW_DEMO ? (role === "inventory" ? inventoryDemoRequests(name) : demoRequests(name)) : []),
+    ...(SHOW_DEMO
+      ? role === "inventory"
+        ? inventoryDemoRequests(name)
+        : demoRequests(name)
+      : []),
   ].sort((a, b) => (b.time ?? 0) - (a.time ?? 0));
 
   const count = (key) =>
@@ -134,22 +135,23 @@ export default function MyRequests({
   });
 
   const send = (draft) => {
-    const request = {
+    const now = new Date();
+    const req = {
+      id: `N-${now.getTime().toString(36).slice(-4).toUpperCase()}`,
       by: name,
       text: `${draft.type}: ${draft.details}`,
       reason: draft.reason,
+      status: "pending",
+      time: now.getTime(),
+      sentAt: now.toISOString(),
     };
-    if (onCreate) onCreate(request);
-    else
-      setCreated((list) => [
-        {
-          ...request,
-          id: `N-${list.length + 1}`,
-          status: "pending",
-          sentAt: new Date().toISOString(),
-        },
-        ...list,
-      ]);
+
+    if (onCreate) {
+      onCreate(req);
+    } else {
+      setCreated((list) => [req, ...list]);
+    }
+
     setFormOpen(false);
     setTab("all");
     setQuery("");
@@ -161,7 +163,8 @@ export default function MyRequests({
       <p className="m-0 mb-3 text-muted">
         {role === "inventory"
           ? "Requests you sent to the owner. Stock count adjustments, restock requests and damaged or lost items appear here."
-          : "Requests you sent to the owner. Count adjustments and voids appear here."}
+          : subtitle ||
+            "Requests you sent to the owner. Count adjustments and voids appear here."}
       </p>
 
       <Panel>
@@ -207,6 +210,7 @@ export default function MyRequests({
             <tbody>
               {shown.map((r) => {
                 const [statusLabel, tone] = STATUS[statusKey(r)];
+                const sentValue = r.sentAt ?? r.time;
                 return (
                   <tr
                     key={r.id}
@@ -218,7 +222,7 @@ export default function MyRequests({
                     </td>
                     <td className={td}>{r.reason}</td>
                     <td className={`${td} whitespace-nowrap`}>
-                      {r.sentAt ? stamp(new Date(r.sentAt)) : "-"}
+                      {sentValue ? stamp(new Date(sentValue)) : "-"}
                     </td>
                     <td className={td}>
                       <span
@@ -244,7 +248,7 @@ export default function MyRequests({
         </div>
       </Panel>
 
-      <Modal
+      <NewRequestModal
         open={formOpen}
         role={role}
         onClose={() => setFormOpen(false)}
@@ -254,7 +258,7 @@ export default function MyRequests({
           onCancel={() => setFormOpen(false)}
           onSubmit={send}
         />
-      </Modal>
+      </NewRequestModal>
     </>
   );
 }
