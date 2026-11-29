@@ -22,7 +22,6 @@ const card = "rounded-lg border border-line bg-surface p-4";
 const sum = (rows, type) =>
   rows.filter((t) => t.type === type).reduce((s, t) => s + t.amount, 0);
 
-// Custom Date Picker
 function DatePicker({ value, onChange }) {
   const [open, setOpen] = useState(false);
 
@@ -66,7 +65,6 @@ function DatePicker({ value, onChange }) {
       >
         <span>{displayDate}</span>
 
-        {/* Calendar outline icon */}
         <svg
           xmlns="http://www.w3.org/2000/svg"
           width="22"
@@ -163,7 +161,6 @@ function DatePicker({ value, onChange }) {
   );
 }
 
-// Add and Edit Transaction Form
 function TransactionForm({ initial, submitLabel, onSubmit, onCancel }) {
   const [f, setF] = useState(
     initial
@@ -277,7 +274,6 @@ function TransactionForm({ initial, submitLabel, onSubmit, onCancel }) {
   );
 }
 
-// Expenses and Cash Flow Page
 export default function Expenses({ data, notify, role, submittedBy }) {
   const { transactions } = data;
 

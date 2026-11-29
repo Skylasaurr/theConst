@@ -119,7 +119,6 @@ export default function LoginPage({ onLogin, onAttendance, loading }) {
           }
         `}</style>
 
-        {/* Background */}
         <div
           className="loading-bg absolute inset-0 bg-cover bg-center"
           style={{ backgroundImage: `url(${bg})` }}
@@ -128,14 +127,11 @@ export default function LoginPage({ onLogin, onAttendance, loading }) {
         <div className="absolute inset-0 bg-[#003b2b]/75" />
         <div className="absolute inset-0 bg-gradient-to-b from-[#002c20]/40 via-transparent to-[#001b13]/90" />
 
-        {/* Moving light effect */}
         <div className="loading-light pointer-events-none absolute -inset-y-20 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/10 to-transparent" />
 
-        {/* Decorative glowing lights */}
         <div className="loading-glow absolute left-[12%] top-[18%] h-40 w-40 rounded-full bg-green-300/10 blur-3xl" />
         <div className="loading-glow absolute bottom-[12%] right-[12%] h-56 w-56 rounded-full bg-amber-400/10 blur-3xl" />
 
-        {/* Loading content */}
         <div className="relative z-10 flex w-full flex-col items-center px-5 text-center">
           <div className="loading-logo">
             <Logo large />
@@ -166,7 +162,6 @@ export default function LoginPage({ onLogin, onAttendance, loading }) {
   return (
     <main className="min-h-screen bg-[#edf2ef] p-1 md:h-screen md:overflow-hidden md:p-3">
       <div className="grid min-h-[calc(100vh-8px)] overflow-hidden rounded-2xl bg-white shadow-xl md:h-[calc(100vh-24px)] md:min-h-0 md:grid-cols-[58%_42%]">
-        {/* LEFT BRANDING PANEL */}
         <section
           className="relative flex min-h-[430px] flex-col justify-between overflow-hidden bg-cover bg-center p-8 text-white md:min-h-full md:p-12"
           style={{ backgroundImage: `url(${bg})` }}
@@ -204,7 +199,6 @@ export default function LoginPage({ onLogin, onAttendance, loading }) {
           </div>
         </section>
 
-        {/* RIGHT LOGIN PANEL */}
         <section className="flex items-center justify-center bg-[#f8faf9] px-5 py-10 md:px-8 md:py-4 lg:px-12">
           <div className="w-full max-w-md rounded-3xl border border-gray-100 bg-white px-7 py-8 shadow-lg md:px-5 md:py-[clamp(1.5rem,calc(22vh_-_7rem),5rem)]">
             <div className="mb-7 text-center md:mb-3">

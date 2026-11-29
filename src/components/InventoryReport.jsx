@@ -33,8 +33,6 @@ const FILTERS = [
   ["ok", "In stock"],
 ];
 
-/* Inventory report: stock levels, stock value and items that need restocking.
-   Reads the live product list, so it reflects stock changes and approved requests. */
 export default function InventoryReport({ data, notify, preparedBy }) {
   const { products } = data;
   const [filter, setFilter] = useState("all");

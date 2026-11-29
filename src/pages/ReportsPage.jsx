@@ -35,7 +35,6 @@ export default function ReportsPage({ role }) {
   const revenue = sum(mySales, (s) => s.total)
   const spent = sum(myExp, (e) => e.amt)
 
-  /* each tab builds its own numbers and its CSV export */
   let content, exportFn
   if (tab === 'sales') {
     const lines = mySales.flatMap((s) => s.items.map((i) => ({ ...i, amount: i.qty * i.price })))

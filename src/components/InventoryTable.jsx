@@ -31,6 +31,7 @@ export default function InventoryTable({
   onDelete,
   onAddStock,
   readOnly = false,
+  canDelete = true,
 }) {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("all");
@@ -202,7 +203,7 @@ export default function InventoryTable({
                         <Icon name="edit" className="h-3.5 w-3.5" /> Edit
                       </button>
                     )}
-                    {!readOnly && (
+                    {!readOnly && canDelete && (
                       <button
                         onClick={() => onDelete(p)}
                         aria-label={`Delete ${p.name}`}

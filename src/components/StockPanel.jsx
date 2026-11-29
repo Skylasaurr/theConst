@@ -2,7 +2,6 @@ import { useState, useMemo } from 'react'
 import Panel from './Panel'
 import StockBadge, { stockStatus } from './StockBadge'
 
-/* Searchable, filterable stock-alert list. */
 export default function StockPanel({ title, products }) {
   const [q, setQ] = useState('')
   const [unit, setUnit] = useState('All')

@@ -6,7 +6,6 @@ import { peso } from "../lib/format";
 export const STATUS_VARIANT = { pending: "late", approved: "present", rejected: "absent" };
 export const STATUS_LABEL = { pending: "Pending", approved: "Approved", rejected: "Rejected" };
 
-/* Review dialog shared by the dashboard panel and the Requests page. */
 export default function RequestReviewModal({ request, products, onClose, onDecide }) {
   const product = request?.type === "stock" ? products.find((p) => p.id === request.payload.productId) : null;
   const decide = (status) => {

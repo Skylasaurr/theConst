@@ -21,11 +21,6 @@ export const NAV = {
 export { products }
 export const PASSWORD = 'Impig_123'
 
-/* ---------- Admin sample data (frontend state only, no database) ---------- */
-
-/* type "stock": payload.stock becomes the new quantity of payload.productId.
-   type "dtr": payload sets the employee's time in / out for today.
-   type "transaction": payload is added to cash flow when approved. */
 export const initialRequests = [
   { id: 'Q-1', by: 'Darren Jake Payoran', text: 'Stock count adjustment: PPR PIPE 1 32mm to 152', reason: 'Physical count is higher than the system', type: 'stock', payload: { productId: 'p3', stock: 152 }, status: 'pending', decidedAt: null },
   { id: 'Q-2', by: 'Christine Joy San Pablo', text: 'DTR correction: 07:40 to 17:05', reason: 'Forgot to time in', type: 'dtr', payload: { employeeId: 'u5', timeIn: '7:40 AM', timeOut: '5:05 PM' }, status: 'pending', decidedAt: null },
@@ -66,8 +61,6 @@ export const initialTransactions = [
   tx(16, 27, 'Salaries', 'Bi-monthly payroll', 22000, 'Cash out'),
 ]
 
-/* Sales records for the last 30 days (made by the cashier side; read-only for Admin).
-   Deterministic so the sample numbers stay stable between refreshes. */
 let seed = 11
 const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
 const inStock = products.filter((p) => p.stock > 1)

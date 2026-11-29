@@ -83,7 +83,6 @@ function ProductForm({ product, categories, units, onSubmit, onClose }) {
   );
 }
 
-/* `product` is null for Add, or the product being edited. */
 export default function ProductFormModal({ open, product, categories, products, onSubmit, onClose }) {
   const units = [...new Set([...DEFAULT_UNITS, ...products.map((p) => p.unit)])];
   return (

@@ -3,7 +3,6 @@ import Panel from "./Panel";
 import Button from "./Button";
 import RequestReviewModal from "./RequestReviewModal";
 
-/* Dashboard card: pending requests only. */
 export default function RequestsPanel({ requests, products, onDecide, onPage }) {
   const [open, setOpen] = useState(null);
   const pending = requests.filter((r) => r.status === "pending");

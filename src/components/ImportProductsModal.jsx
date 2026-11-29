@@ -6,7 +6,6 @@ import { parseCsv, toCsv, downloadFile } from "../lib/csv";
 
 const COLUMNS = ["name", "category", "unit", "price", "stock", "min"];
 
-/* Turns CSV text into { valid, skipped } product rows. */
 export function readProducts(text) {
   const [header = [], ...body] = parseCsv(text);
   const idx = Object.fromEntries(COLUMNS.map((c) => [c, header.findIndex((h) => h.trim().toLowerCase() === c)]));

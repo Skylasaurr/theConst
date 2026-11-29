@@ -205,6 +205,7 @@ export default function App() {
               data={data}
               notify={setToast}
               readOnly={role === "cashier"}
+              canDelete={role === "owner"}
             />
           ) : page === "att" ? (
             <WeeklyDtr

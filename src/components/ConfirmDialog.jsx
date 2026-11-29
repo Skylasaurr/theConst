@@ -1,7 +1,6 @@
 import Modal from "./Modal";
 import Button from "./Button";
 
-/* Reusable yes/no confirmation. `detail` is shown in a box (e.g. the record name). */
 export default function ConfirmDialog({ open, title, message, detail, confirmLabel = "Yes, delete", onConfirm, onClose }) {
   return (
     <Modal open={open} title={title} subtitle={message} size="sm" onClose={onClose}>

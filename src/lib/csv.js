@@ -1,4 +1,3 @@
-/* Tiny CSV helpers (no dependencies). */
 export function parseCsv(text) {
   const rows = []
   let row = [], cell = '', quoted = false

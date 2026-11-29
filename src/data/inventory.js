@@ -1,7 +1,6 @@
 import products from "./products.json";
 export { products };
 
-/* `icon` is a key understood by components/Icon.jsx */
 export const initialCategories = [
   { id: 1, name: "Plumbing Supplies", icon: "drop" },
   { id: 2, name: "Electrical Supplies", icon: "bolt" },

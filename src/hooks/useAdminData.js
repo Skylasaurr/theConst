@@ -60,8 +60,6 @@ const loadAttendance = (employees) => {
   return emptyAttendance(employees);
 };
 
-/* All Admin data lives here as plain React state (no database or backend).
-   Attendance is saved locally in the browser. */
 export default function useAdminData() {
   const [products, setProducts] = useState(() => clone(seedProducts));
   const [categories, setCategories] = useState(() => clone(initialCategories));
@@ -74,7 +72,6 @@ export default function useAdminData() {
 
   const lastDateRef = useRef(todayKey());
 
-  // Save attendance whenever it changes.
   useEffect(() => {
     try {
       localStorage.setItem(
@@ -89,7 +86,6 @@ export default function useAdminData() {
     }
   }, [attendance]);
 
-  // Automatically clear daily attendance when a new day begins.
   useEffect(() => {
     const checkNewDay = setInterval(() => {
       const today = todayKey();
@@ -103,7 +99,6 @@ export default function useAdminData() {
     return () => clearInterval(checkNewDay);
   }, [employees]);
 
-  /* ---------- Products ---------- */
   const makeProduct = (rows, p) => {
     const n = nextNumber(rows.map((r) => r.id), /^p(\d+)$/);
     const sku = `ITM${String(
@@ -148,7 +143,6 @@ export default function useAdminData() {
     return list.length;
   };
 
-  /* ---------- Categories ---------- */
   const addCategory = (name) => {
     const clean = name.trim();
 
@@ -211,7 +205,6 @@ export default function useAdminData() {
     return true;
   };
 
-  /* ---------- Expenses & cash flow ---------- */
   const addTransaction = (t) =>
     setTransactions((rows) => [{ ...t, id: Date.now() }, ...rows]);
 
@@ -238,7 +231,6 @@ export default function useAdminData() {
       ...rows,
     ]);
 
-  /* ---------- Employees and time clock ---------- */
   const addEmployee = (e) => {
     const no = `E-${String(
       nextNumber(employees.map((x) => x.no), /^E-(\d+)$/),
@@ -282,7 +274,6 @@ export default function useAdminData() {
       [id]: { ...a[id], timeOut: nowLabel() },
     }));
 
-  /* ---------- Requests ---------- */
   const decideRequest = (id, status) => {
     const req = requests.find((r) => r.id === id);
 

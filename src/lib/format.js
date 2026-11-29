@@ -2,7 +2,6 @@ export const peso = (n) =>
   '₱' + Number(n).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 export const kpeso = (n) => (n >= 1000 ? '₱' + (n / 1000).toFixed(1) + 'k' : '₱' + Math.round(n))
 
-/* Local-time ISO date (YYYY-MM-DD). Plain strings compare correctly in date order. */
 export const isoDate = (d = new Date()) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 export const daysAgo = (n) => {

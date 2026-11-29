@@ -4,9 +4,9 @@ import Button from "./Button";
 import Icon from "./Icon";
 import { inputClass } from "./Field";
 
-function Manager({ categories, products, onAdd, onRename, onDelete, onClose }) {
+function Manager({ categories, products, onAdd, onRename, onDelete, canDelete = true, onClose }) {
   const [name, setName] = useState("");
-  const [editing, setEditing] = useState(null); // { id, draft }
+  const [editing, setEditing] = useState(null);
   const [error, setError] = useState("");
 
   const count = (c) => products.filter((p) => p.cat === c.name).length;
@@ -49,7 +49,7 @@ function Manager({ categories, products, onAdd, onRename, onDelete, onClose }) {
                 <span>{c.name}<small className="block text-muted">{count(c)} items</small></span>
                 <div className="flex gap-1.5">
                   <Button small onClick={() => { setEditing({ id: c.id, draft: c.name }); setError(""); }} aria-label={`Rename ${c.name}`}><Icon name="edit" className="h-3.5 w-3.5" /> Rename</Button>
-                  <Button small variant="warning" onClick={() => onDelete(c)} disabled={count(c) > 0} title={count(c) > 0 ? "Move or delete its products first" : undefined} aria-label={`Delete ${c.name}`}><Icon name="trash" className="h-3.5 w-3.5" /> Delete</Button>
+                  {canDelete && <Button small variant="warning" onClick={() => onDelete(c)} disabled={count(c) > 0} title={count(c) > 0 ? "Move or delete its products first" : undefined} aria-label={`Delete ${c.name}`}><Icon name="trash" className="h-3.5 w-3.5" /> Delete</Button>}
                 </div>
               </>
             )}
@@ -67,7 +67,7 @@ function Manager({ categories, products, onAdd, onRename, onDelete, onClose }) {
 
 export default function ManageCategoriesModal({ open, onClose, ...rest }) {
   return (
-    <Modal open={open} title="Manage categories" subtitle="A category can only be deleted when it has no products." size="lg" onClose={onClose}>
+    <Modal open={open} title="Manage categories" subtitle={rest.canDelete === false ? "Rename or add categories." : "A category can only be deleted when it has no products."} size="lg" onClose={onClose}>
       <Manager {...rest} onClose={onClose} />
     </Modal>
   );

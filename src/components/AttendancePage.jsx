@@ -211,7 +211,6 @@ export default function AttendancePage({ data, notify, onBack }) {
 
       <div className="relative z-10 mx-auto max-w-7xl">
 
-        {/* Header */}
         <header className="mb-6 flex flex-wrap items-center justify-between gap-4 text-white">
           <div>
             <p className="mb-1 text-sm font-bold tracking-[0.25em] text-amber-400">
@@ -236,10 +235,8 @@ export default function AttendancePage({ data, notify, onBack }) {
           </button>
         </header>
 
-        {/* Main Content */}
         <div className="grid items-start gap-5 lg:grid-cols-[0.9fr_1.1fr]">
 
-          {/* Scanner Section */}
           <section className="rounded-2xl border border-white/50 bg-white/95 p-5 shadow-2xl backdrop-blur-md md:p-7">
 
             <div className="mb-5 text-center">
@@ -265,7 +262,6 @@ export default function AttendancePage({ data, notify, onBack }) {
               SCAN YOUR ID
             </h2>
 
-            {/* QR Scanner */}
             <div className="relative mx-auto h-[230px] w-[230px] max-w-full overflow-hidden rounded-xl bg-black">
               <div
                 id="attendance-qr-reader"
@@ -320,7 +316,6 @@ export default function AttendancePage({ data, notify, onBack }) {
               </button>
             )}
 
-            {/* Manual Entry */}
             <div className="my-5 flex items-center gap-3">
               <div className="h-px flex-1 bg-gray-300" />
 
@@ -358,7 +353,6 @@ export default function AttendancePage({ data, notify, onBack }) {
             </form>
           </section>
 
-          {/* Today's Log */}
           <section className="rounded-2xl border border-white/60 bg-white p-5 shadow-[0_12px_35px_rgba(0,0,0,0.20)] md:p-7">
 
             <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
@@ -377,7 +371,6 @@ export default function AttendancePage({ data, notify, onBack }) {
               </span>
             </div>
 
-            {/* Table with Shadow */}
             <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-md shadow-gray-300/60">
               <table className="w-full min-w-[540px] border-separate border-spacing-0 text-left text-sm">
 

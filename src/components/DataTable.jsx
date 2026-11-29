@@ -1,4 +1,3 @@
-/* Scrolls sideways on small screens. `right` = indexes of right-aligned columns. */
 export default function DataTable({ head, rows, right = [] }) {
   return (
     <div className="overflow-x-auto">

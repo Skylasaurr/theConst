@@ -32,7 +32,6 @@ const dayLabel = (iso) =>
   new Date(`${iso}T00:00:00`).toLocaleDateString("en-PH", { weekday: "short" });
 const itemCount = (sale) => sale.items.reduce((t, i) => t + i.qty, 0);
 
-/* Sales report for the cashier: read-only view of the sales records. */
 export default function SalesReport({ notify, cashierName }) {
   const [range, setRange] = useState("7");
   const [query, setQuery] = useState("");

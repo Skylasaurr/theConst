@@ -14,7 +14,6 @@ export default function Modal({ open, title, subtitle, size = 'md', onClose, chi
   return (
     <dialog
       ref={ref}
-      // Esc closes the dialog natively; ignore the event when the parent already closed it
       onClose={() => openRef.current && onClose()}
       onClick={(e) => e.target === ref.current && onClose()}
       className={`m-auto max-h-[calc(100vh-24px)] ${SIZE[size]} overflow-y-auto rounded-lg border border-line bg-surface p-0 text-ink backdrop:bg-black/55`}

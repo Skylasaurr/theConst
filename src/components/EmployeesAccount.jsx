@@ -8,7 +8,6 @@ import Icon from "./Icon";
 import { fullName, isoDate } from "../lib/format";
 import { DEMO_USER } from "../data/system";
 
-/* Position (select) -> account role. Regular staff don't need an account. */
 const POSITIONS = [
   ["cashier", "Cashier", "Cashier"],
   ["owner", "Admin", "Administrator"],
@@ -118,7 +117,7 @@ function EmployeeForm({ employee, employees, onSubmit, onClose }) {
 
 export default function EmployeesAccount({ data, notify, currentUserId }) {
   const { employees } = data;
-  const [dialog, setDialog] = useState(null); // { type: "add" | "edit" | "delete", employee? }
+  const [dialog, setDialog] = useState(null);
   const close = () => setDialog(null);
   const [q, setQ] = useState("");
   const [position, setPosition] = useState("All");
@@ -146,7 +145,6 @@ export default function EmployeesAccount({ data, notify, currentUserId }) {
     close();
   };
 
-  /* Admin demo account and the built-in login accounts can't be removed here. */
   const isLocked = (e) => e.id === currentUserId || Object.values(DEMO_USER).includes(e.id);
 
   return (

@@ -6,9 +6,8 @@ import { inputClass } from "./Field";
 import { fullName } from "../lib/format";
 
 const STATUS_LABEL = { present: "Present", late: "Late", absent: "Absent" };
-const LATE_AFTER = 8 * 60 + 15; // after 8:15 AM counts as late
+const LATE_AFTER = 8 * 60 + 15;
 
-/* "8:21 AM" -> minutes after midnight */
 const minutes = (label) => {
   const [, h, m, ap] = /^(\d+):(\d+)\s*(AM|PM)$/i.exec(label) ?? [];
   return ((Number(h) % 12) + (ap?.toUpperCase() === "PM" ? 12 : 0)) * 60 + Number(m);

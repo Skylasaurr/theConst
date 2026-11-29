@@ -1,4 +1,3 @@
-/* Horizontal bar chart: items = [{ label, value, text }] */
 export default function BarList({ items, empty = 'No data for this range.' }) {
   const max = Math.max(1, ...items.map((i) => i.value))
   if (!items.length) return <p className="m-0 text-muted">{empty}</p>
