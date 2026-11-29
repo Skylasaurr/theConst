@@ -34,6 +34,33 @@ const stamp = (d) => {
   return `${date} · ${time}`;
 };
 
+const inventoryDemoRequests = (name) => [
+  {
+    id: "D-1",
+    by: name,
+    text: "Stock count adjustment: PPR PIPE 1 32mm to 148",
+    reason: "Two pieces were damaged during delivery",
+    status: "pending",
+    time: new Date(2026, 10, 27, 9, 15).getTime(),
+  },
+  {
+    id: "D-2",
+    by: name,
+    text: "Restock request: FUSION MACHINE 5 pcs",
+    reason: "Only 2 pcs left and it is a fast-moving item",
+    status: "approved",
+    time: new Date(2026, 10, 26, 15, 40).getTime(),
+  },
+  {
+    id: "D-3",
+    by: name,
+    text: "Damaged or lost item: PPR PIPE 1 32mm 2 pcs",
+    reason: "Damaged while unloading the delivery",
+    status: "rejected",
+    time: new Date(2026, 10, 25, 11, 20).getTime(),
+  },
+];
+
 const demoRequests = (name) => [
   {
     id: "D-1",
@@ -51,14 +78,6 @@ const demoRequests = (name) => [
     status: "approved",
     time: new Date(2026, 10, 26, 15, 40).getTime(),
   },
-  {
-    id: "D-3",
-    by: name,
-    text: "DTR correction: 07:52 to 17:05",
-    reason: "Forgot to time out",
-    status: "rejected",
-    time: new Date(2026, 10, 25, 17, 30).getTime(),
-  },
 ];
 
 const statusKey = (r) => {
@@ -71,6 +90,7 @@ const td = "py-3 pr-4 align-top";
 const field = "rounded border border-line bg-surface px-3 py-2 text-ink";
 
 export default function MyRequests({
+  role = "cashier",
   requests = [],
   user,
   onCreate,
@@ -86,7 +106,7 @@ export default function MyRequests({
   const mine = [
     ...created,
     ...requests.filter((r) => name && r.by === name),
-    ...(SHOW_DEMO ? demoRequests(name) : []),
+    ...(SHOW_DEMO ? (role === "inventory" ? inventoryDemoRequests(name) : demoRequests(name)) : []),
   ].sort((a, b) => (b.time ?? 0) - (a.time ?? 0));
 
   const count = (key) =>
@@ -131,8 +151,9 @@ export default function MyRequests({
   return (
     <>
       <p className="m-0 mb-3 text-muted">
-        Requests you sent to the owner. Count adjustments, voids and DTR
-        corrections appear here.
+        {role === "inventory"
+          ? "Requests you sent to the owner. Stock count adjustments, restock requests and damaged or lost items appear here."
+          : "Requests you sent to the owner. Count adjustments and voids appear here."}
       </p>
 
       <Panel>
@@ -225,6 +246,7 @@ export default function MyRequests({
 
       <NewRequestModal
         open={formOpen}
+        role={role}
         onClose={() => setFormOpen(false)}
         onSubmit={send}
       />

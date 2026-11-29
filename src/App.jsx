@@ -225,8 +225,8 @@ export default function App() {
             />
           ) : page === "req" && role === "owner" ? (
             <RequestsPage data={data} onDecide={decide} />
-          ) : page === "req" && role === "cashier" ? (
-            <MyRequests requests={data.requests} user={user} notify={setToast} onCreate={data.addRequest} />
+          ) : page === "req" && (role === "cashier" || role === "inventory") ? (
+            <MyRequests role={role} requests={data.requests} user={user} notify={setToast} onCreate={data.addRequest} />
           ) : (
             <Panel title={title}>
               <p className="m-0 text-muted">

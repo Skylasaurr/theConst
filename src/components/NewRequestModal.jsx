@@ -3,11 +3,18 @@ import { useState } from "react";
 import Modal from "./Modal";
 import Button from "./Button";
 
-const TYPES = {
-  "Stock count adjustment": "Item and new count, e.g. PPR PIPE 1 32mm to 152",
-  "Void sale": "Receipt number, e.g. Receipt 0042",
-  "DTR correction": "Corrected time, e.g. 07:40 to 17:05",
-  Other: "What do you need?",
+const TYPES_BY_ROLE = {
+  cashier: {
+    "Stock count adjustment": "Item and new count, e.g. PPR PIPE 1 32mm to 152",
+    "Void sale": "Receipt number, e.g. Receipt 0042",
+    Other: "What do you need?",
+  },
+  inventory: {
+    "Stock count adjustment": "Item and new count, e.g. PPR PIPE 1 32mm to 152",
+    "Restock request": "Item and quantity needed, e.g. FUSION MACHINE 5 pcs",
+    "Damaged or lost item": "Item and quantity, e.g. PPR PIPE 1 32mm 2 pcs",
+    Other: "What do you need?",
+  },
 };
 
 const label = "block text-sm font-semibold";
@@ -17,15 +24,18 @@ export default function NewRequestModal({
   open,
   onClose,
   onSubmit,
+  role = "cashier",
 }) {
-  const [type, setType] = useState("Stock count adjustment");
+  const TYPES = TYPES_BY_ROLE[role] ?? TYPES_BY_ROLE.cashier;
+  const firstType = Object.keys(TYPES)[0];
+  const [type, setType] = useState(firstType);
   const [details, setDetails] = useState("");
   const [reason, setReason] = useState("");
 
   const ready = Boolean(details.trim() && reason.trim());
 
   const resetForm = () => {
-    setType("Stock count adjustment");
+    setType(firstType);
     setDetails("");
     setReason("");
   };
