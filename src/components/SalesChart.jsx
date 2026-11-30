@@ -1,4 +1,4 @@
-import { kpeso } from "../lib/format";
+import { kpeso } from "../utils/format";
 
 export default function SalesChart({ data }) {
   const W = 640,

@@ -33,6 +33,8 @@ const PATHS = {
   sort: "M8 9l4-4 4 4 M16 15l-4 4-4-4",
   check: "M5 12l5 5L20 7",
   list: "M8 6h13 M8 12h13 M8 18h13 M3 6h.01 M3 12h.01 M3 18h.01",
+  cart: "M3 3h2l2.4 12.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6 M9 21h.01 M18 21h.01",
+  minus: "M5 12h14",
 };
 
 export default function Icon({ name, className = "h-4 w-4" }) {

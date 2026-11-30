@@ -3,7 +3,7 @@ import StockBadge, { stockStatus } from "./StockBadge";
 import Button from "./Button";
 import Icon from "./Icon";
 import { inputClass } from "./Field";
-import { peso } from "../lib/format";
+import { peso } from "../utils/format";
 
 const PAGE_SIZE = 20;
 const COLUMNS = [

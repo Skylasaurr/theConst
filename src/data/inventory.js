@@ -15,8 +15,3 @@ export const initialCategories = [
   { id: 11, name: "Safety and Protective Equipment", icon: "shield" },
   { id: 12, name: "Automotive and Maintenance Supplies", icon: "car" },
 ];
-
-export const DEFAULT_UNITS = [
-  "piece", "box", "set", "roll", "pouch", "meter", "centimeter", "milimeter",
-  "inches", "kilo", "kilogram", "grams", "liter", "gallon",
-];

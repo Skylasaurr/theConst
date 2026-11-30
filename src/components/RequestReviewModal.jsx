@@ -1,7 +1,7 @@
 import Modal from "./Modal";
 import Button from "./Button";
 import StatusBadge from "./StatusBadge";
-import { peso } from "../lib/format";
+import { peso } from "../utils/format";
 
 export const STATUS_VARIANT = { pending: "late", approved: "present", rejected: "absent" };
 export const STATUS_LABEL = { pending: "Pending", approved: "Approved", rejected: "Rejected" };
@@ -28,6 +28,11 @@ export default function RequestReviewModal({ request, products, onClose, onDecid
           {request.type === "dtr" && (
             <p className="m-0 mb-2 text-sm">
               Approving sets today's time in to <b>{request.payload.timeIn}</b> and time out to <b>{request.payload.timeOut}</b>.
+            </p>
+          )}
+          {request.type === "void" && (
+            <p className="m-0 mb-2 text-sm">
+              Approving cancels receipt <b>{request.payload.saleId}</b>, returns its items to stock and removes the sale from the reports and cash flow.
             </p>
           )}
           {request.type === "transaction" && (

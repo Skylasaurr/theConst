@@ -2,7 +2,7 @@ import { useState } from "react";
 import Modal from "./Modal";
 import Button from "./Button";
 import Field, { inputClass } from "./Field";
-import { DEFAULT_UNITS } from "../data/inventory";
+import { DEFAULT_UNITS } from "../constants/inventory";
 
 const isWhole = (v) => v !== "" && Number.isInteger(Number(v));
 

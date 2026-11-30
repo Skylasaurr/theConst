@@ -1,345 +1,201 @@
-import { useEffect, useRef, useState } from "react";
-import { products as seedProducts, initialCategories } from "../data/inventory";
-import {
-  initialAttendance,
-  initialEmployees,
-  initialRequests,
-  initialTransactions,
-} from "../data/system";
-
-const clone = (rows) => rows.map((r) => ({ ...r }));
-
-const nextNumber = (rows, pattern) =>
-  rows.reduce(
-    (max, r) => Math.max(max, Number(String(r).match(pattern)?.[1] ?? 0)),
-    0,
-  ) + 1;
-
-const nowLabel = () =>
-  new Date().toLocaleTimeString("en-US", {
-    hour: "numeric",
-    minute: "2-digit",
-  });
-
-const attendanceKey = "impig_attendance_v1";
-
-const todayKey = () => {
-  const date = new Date();
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-
-  return `${year}-${month}-${day}`;
-};
-
-const emptyAttendance = (employees) =>
-  Object.fromEntries(
-    employees.map((employee) => [
-      employee.id,
-      { timeIn: null, timeOut: null },
-    ]),
-  );
-
-const loadAttendance = (employees) => {
-  try {
-    const saved = localStorage.getItem(attendanceKey);
-
-    if (saved) {
-      const parsed = JSON.parse(saved);
-
-      if (parsed.date === todayKey() && parsed.attendance) {
-        return parsed.attendance;
-      }
-
-      return emptyAttendance(employees);
-    }
-  } catch (error) {
-    console.error("Could not load attendance:", error);
-  }
-
-  return emptyAttendance(employees);
-};
+import { useEffect, useMemo, useRef, useState } from 'react'
+import * as products from '../services/productService'
+import * as categories from '../services/categoryService'
+import * as transactions from '../services/transactionService'
+import * as employees from '../services/employeeService'
+import * as attendance from '../services/attendanceService'
+import * as requests from '../services/requestService'
+import * as sales from '../services/salesService'
+import { isoDate } from '../utils/format'
 
 export default function useAdminData() {
-  const [products, setProducts] = useState(() => clone(seedProducts));
-  const [categories, setCategories] = useState(() => clone(initialCategories));
-  const [transactions, setTransactions] = useState(() => clone(initialTransactions));
-  const [employees, setEmployees] = useState(() => clone(initialEmployees));
-  const [attendance, setAttendance] = useState(() =>
-    loadAttendance(initialEmployees),
-  );
-  const [requests, setRequests] = useState(() => structuredClone(initialRequests));
+  const [productRows, setProducts] = useState(products.getProducts)
+  const [categoryRows, setCategories] = useState(categories.getCategories)
+  const [transactionRows, setTransactions] = useState(transactions.getTransactions)
+  const [employeeRows, setEmployees] = useState(employees.getEmployees)
+  const [attendanceRows, setAttendance] = useState(() =>
+    attendance.loadAttendance(employees.getEmployees()),
+  )
+  const [requestRows, setRequests] = useState(requests.getRequests)
+  const [saleRows, setSales] = useState(sales.getSales)
 
-  const lastDateRef = useRef(todayKey());
+  const lastDateRef = useRef(isoDate())
 
   useEffect(() => {
-    try {
-      localStorage.setItem(
-        attendanceKey,
-        JSON.stringify({
-          date: todayKey(),
-          attendance,
-        }),
-      );
-    } catch (error) {
-      console.error("Could not save attendance:", error);
-    }
-  }, [attendance]);
+    attendance.saveAttendance(attendanceRows)
+  }, [attendanceRows])
 
   useEffect(() => {
     const checkNewDay = setInterval(() => {
-      const today = todayKey();
-
+      const today = isoDate()
       if (lastDateRef.current !== today) {
-        lastDateRef.current = today;
-        setAttendance(emptyAttendance(employees));
+        lastDateRef.current = today
+        setAttendance(attendance.emptyAttendance(employeeRows))
       }
-    }, 30000);
+    }, 30000)
+    return () => clearInterval(checkNewDay)
+  }, [employeeRows])
 
-    return () => clearInterval(checkNewDay);
-  }, [employees]);
+  const countedSales = useMemo(() => sales.countedSales(saleRows), [saleRows])
 
-  const makeProduct = (rows, p) => {
-    const n = nextNumber(rows.map((r) => r.id), /^p(\d+)$/);
-    const sku = `ITM${String(
-      nextNumber(rows.map((r) => r.sku), /^ITM(\d+)$/),
-    ).padStart(4, "0")}`;
-
-    return { ...p, id: `p${n}`, sku };
-  };
-
-  const addProduct = (p) => {
-    const product = makeProduct(products, p);
-    setProducts((rows) => [product, ...rows]);
-    return product;
-  };
+  const addProduct = (input) => {
+    const product = products.buildProduct(productRows, input)
+    setProducts((rows) => [product, ...rows])
+    return product
+  }
 
   const updateProduct = (id, patch) =>
-    setProducts((rows) =>
-      rows.map((r) => (r.id === id ? { ...r, ...patch } : r)),
-    );
+    setProducts((rows) => products.updateProduct(rows, id, patch))
 
-  const deleteProduct = (id) =>
-    setProducts((rows) => rows.filter((r) => r.id !== id));
+  const deleteProduct = (id) => setProducts((rows) => products.removeProduct(rows, id))
 
-  const addStock = (id, qty) =>
-    setProducts((rows) =>
-      rows.map((r) =>
-        r.id === id ? { ...r, stock: r.stock + qty } : r,
-      ),
-    );
+  const addStock = (id, qty) => setProducts((rows) => products.addStock(rows, id, qty))
 
   const importProducts = (list) => {
-    setProducts((rows) => {
-      const made = [];
-
-      for (const p of list) {
-        made.push(makeProduct([...made, ...rows], p));
-      }
-
-      return [...made.reverse(), ...rows];
-    });
-
-    return list.length;
-  };
+    setProducts((rows) => [...products.buildProducts(rows, list).reverse(), ...rows])
+    return list.length
+  }
 
   const addCategory = (name) => {
-    const clean = name.trim();
-
-    if (
-      categories.some(
-        (c) => c.name.toLowerCase() === clean.toLowerCase(),
-      )
-    ) {
-      return false;
-    }
-
-    setCategories((rows) => [
-      ...rows,
-      {
-        id: Math.max(0, ...rows.map((c) => c.id)) + 1,
-        name: clean,
-        icon: "box",
-      },
-    ]);
-
-    return true;
-  };
+    const next = categories.addCategory(categoryRows, name)
+    if (!next) return false
+    setCategories(next)
+    return true
+  }
 
   const renameCategory = (id, name) => {
-    const clean = name.trim();
-    const current = categories.find((c) => c.id === id);
-
-    if (
-      !current ||
-      categories.some(
-        (c) =>
-          c.id !== id &&
-          c.name.toLowerCase() === clean.toLowerCase(),
-      )
-    ) {
-      return false;
-    }
-
-    setCategories((rows) =>
-      rows.map((c) => (c.id === id ? { ...c, name: clean } : c)),
-    );
-
+    const next = categories.renameCategory(categoryRows, id, name)
+    if (!next) return false
+    const previous = categoryRows.find((c) => c.id === id).name
+    setCategories(next)
     setProducts((rows) =>
-      rows.map((p) =>
-        p.cat === current.name ? { ...p, cat: clean } : p,
-      ),
-    );
-
-    return true;
-  };
+      rows.map((p) => (p.cat === previous ? { ...p, cat: name.trim() } : p)),
+    )
+    return true
+  }
 
   const deleteCategory = (id) => {
-    const current = categories.find((c) => c.id === id);
+    const next = categories.removeCategory(categoryRows, productRows, id)
+    if (!next) return false
+    setCategories(next)
+    return true
+  }
 
-    if (!current || products.some((p) => p.cat === current.name)) {
-      return false;
-    }
-
-    setCategories((rows) => rows.filter((c) => c.id !== id));
-    return true;
-  };
-
-  const addTransaction = (t) =>
-    setTransactions((rows) => [{ ...t, id: Date.now() }, ...rows]);
+  const addTransaction = (input) =>
+    setTransactions((rows) => transactions.addTransaction(rows, input))
 
   const updateTransaction = (id, patch) =>
-    setTransactions((rows) =>
-      rows.map((r) => (r.id === id ? { ...r, ...patch } : r)),
-    );
+    setTransactions((rows) => transactions.updateTransaction(rows, id, patch))
 
   const deleteTransaction = (id) =>
-    setTransactions((rows) => rows.filter((r) => r.id !== id));
+    setTransactions((rows) => transactions.removeTransaction(rows, id))
 
   const submitTransactionRequest = (transaction, by) =>
-    setRequests((rows) => [
-      {
-        id: `Q-${nextNumber(rows.map((r) => r.id), /^Q-(\d+)$/)}`,
-        by,
-        text: `${transaction.type} transaction: ${transaction.category} (${transaction.date})`,
-        reason: "Submitted for admin review",
-        type: "transaction",
-        payload: transaction,
-        status: "pending",
-        decidedAt: null,
-      },
-      ...rows,
-    ]);
+    setRequests((rows) => requests.addTransactionRequest(rows, transaction, by))
 
-  const addEmployee = (e) => {
-    const no = `E-${String(
-      nextNumber(employees.map((x) => x.no), /^E-(\d+)$/),
-    ).padStart(3, "0")}`;
-
-    const id = `u${nextNumber(employees.map((x) => x.id), /^u(\d+)$/)}`;
-
-    setEmployees((rows) => [...rows, { ...e, id, no }]);
-
-    setAttendance((a) => ({
-      ...a,
-      [id]: { timeIn: null, timeOut: null },
-    }));
-
-    return { id, no };
-  };
+  const addEmployee = (input) => {
+    const identity = employees.buildEmployeeIdentity(employeeRows)
+    setEmployees((rows) => [...rows, { ...input, ...identity }])
+    setAttendance((a) => ({ ...a, [identity.id]: { timeIn: null, timeOut: null } }))
+    return identity
+  }
 
   const updateEmployee = (id, patch) =>
-    setEmployees((rows) =>
-      rows.map((r) => (r.id === id ? { ...r, ...patch } : r)),
-    );
+    setEmployees((rows) => employees.updateEmployee(rows, id, patch))
 
   const deleteEmployee = (id) => {
-    setEmployees((rows) => rows.filter((r) => r.id !== id));
-
+    setEmployees((rows) => employees.removeEmployee(rows, id))
     setAttendance((a) => {
-      const { [id]: _removed, ...rest } = a;
-      return rest;
-    });
-  };
+      const { [id]: _removed, ...rest } = a
+      return rest
+    })
+  }
 
   const clockIn = (id) =>
-    setAttendance((a) => ({
-      ...a,
-      [id]: { timeIn: nowLabel(), timeOut: null },
-    }));
+    setAttendance((a) => ({ ...a, [id]: { timeIn: attendance.timeLabel(), timeOut: null } }))
 
   const clockOut = (id) =>
-    setAttendance((a) => ({
-      ...a,
-      [id]: { ...a[id], timeOut: nowLabel() },
-    }));
+    setAttendance((a) => ({ ...a, [id]: { ...a[id], timeOut: attendance.timeLabel() } }))
 
-  /* ---------- Requests ---------- */
-    const submitRequest = ({ by, text, reason }) =>
-    setRequests((rows) => [
-      {
-        id: `Q-${nextNumber(rows.map((r) => r.id), /^Q-(\d+)$/)}`,
+  const submitRequest = (input) => setRequests((rows) => requests.addRequest(rows, input))
+
+  const completeSale = ({ items, method, received, cashier }) => {
+    const result = sales.checkout({
+      products: productRows,
+      sales: saleRows,
+      items,
+      method,
+      received,
+      cashier,
+    })
+    if (!result.ok) return result
+    setProducts((rows) => products.deductStock(rows, result.sale.items))
+    setSales((rows) => [result.sale, ...rows])
+    setTransactions((rows) =>
+      transactions.addTransaction(rows, transactions.transactionFromSale(result.sale)),
+    )
+    return result
+  }
+
+  const requestVoid = (sale, by, reason) =>
+    setRequests((rows) =>
+      requests.addRequest(rows, {
         by,
-        text,
+        text: `Void sale: Receipt ${sale.id}`,
         reason,
-        status: "pending",
-        decidedAt: null,
-        sentAt: new Date().toISOString(),
-      },
-      ...rows,
-    ]);
-  const decideRequest = (id, status) => {
-    const req = requests.find((r) => r.id === id);
+        type: 'void',
+        payload: { saleId: sale.id },
+      }),
+    )
 
-    if (!req || req.status !== "pending") return;
-
-    if (status === "approved") {
-      if (req.type === "stock") {
-        updateProduct(req.payload.productId, {
-          stock: req.payload.stock,
-        });
-      }
-
-      if (req.type === "dtr") {
-        const { employeeId, timeIn, timeOut } = req.payload;
-
-        setAttendance((a) => ({
-          ...a,
-          [employeeId]: { timeIn, timeOut },
-        }));
-      }
-
-      if (req.type === "transaction") {
-        addTransaction(req.payload);
-      }
+  const applyApproval = (req) => {
+    if (req.type === 'stock') {
+      updateProduct(req.payload.productId, { stock: req.payload.stock })
     }
 
-    setRequests((rows) =>
-      rows.map((r) =>
-        r.id === id
-          ? { ...r, status, decidedAt: new Date().toISOString() }
-          : r,
-      ),
-    );
-  };
+    if (req.type === 'dtr') {
+      const { employeeId, timeIn, timeOut } = req.payload
+      setAttendance((a) => ({ ...a, [employeeId]: { timeIn, timeOut } }))
+    }
+
+    if (req.type === 'transaction') addTransaction(req.payload)
+
+    if (req.type === 'void') {
+      const sale = saleRows.find((s) => s.id === req.payload.saleId)
+      if (sale && sales.isCounted(sale)) {
+        setSales((rows) => sales.voidSale(rows, sale.id))
+        setProducts((rows) => products.restoreStock(rows, sale.items))
+        setTransactions((rows) => transactions.removeSaleTransactions(rows, sale.id))
+      }
+    }
+  }
+
+  const decideRequest = (id, status) => {
+    const req = requestRows.find((r) => r.id === id)
+    if (!req || req.status !== 'pending') return
+    if (status === 'approved') applyApproval(req)
+    setRequests((rows) => requests.decideRequest(rows, id, status))
+  }
 
   const resetAll = () => {
-    setProducts(clone(seedProducts));
-    setCategories(clone(initialCategories));
-    setTransactions(clone(initialTransactions));
-    setEmployees(clone(initialEmployees));
-    setAttendance(structuredClone(initialAttendance));
-    setRequests(structuredClone(initialRequests));
-  };
+    setProducts(products.getProducts())
+    setCategories(categories.getCategories())
+    setTransactions(transactions.getTransactions())
+    setEmployees(employees.getEmployees())
+    setAttendance(attendance.defaultAttendance())
+    setRequests(requests.getRequests())
+    setSales(sales.getSales())
+  }
 
   return {
-    products, addProduct, updateProduct, deleteProduct, addStock, importProducts,
-    categories, addCategory, renameCategory, deleteCategory,
-    transactions, addTransaction, updateTransaction, deleteTransaction,
+    products: productRows, addProduct, updateProduct, deleteProduct, addStock, importProducts,
+    categories: categoryRows, addCategory, renameCategory, deleteCategory,
+    transactions: transactionRows, addTransaction, updateTransaction, deleteTransaction,
     submitTransactionRequest,
-    employees, addEmployee, updateEmployee, deleteEmployee,
-    attendance, clockIn, clockOut,
-    requests, decideRequest, submitRequest,
+    employees: employeeRows, addEmployee, updateEmployee, deleteEmployee,
+    attendance: attendanceRows, clockIn, clockOut,
+    requests: requestRows, decideRequest, submitRequest,
+    sales: countedSales, salesLog: saleRows, completeSale, requestVoid,
     resetAll,
-  };
+  }
 }

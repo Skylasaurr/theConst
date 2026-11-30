@@ -5,8 +5,8 @@ import Modal from "./Modal";
 import Field, { inputClass } from "./Field";
 import ConfirmDialog from "./ConfirmDialog";
 import Icon from "./Icon";
-import { fullName, isoDate } from "../lib/format";
-import { DEMO_USER } from "../data/system";
+import { fullName, isoDate } from "../utils/format";
+import { DEMO_USER } from "../data/accounts";
 
 const POSITIONS = [
   ["cashier", "Cashier", "Cashier"],

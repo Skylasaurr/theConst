@@ -2,11 +2,11 @@ import { useState } from "react";
 import Modal from "./Modal";
 import Button from "./Button";
 import Icon from "./Icon";
-import { parseCsv, toCsv, downloadFile } from "../lib/csv";
+import { parseCsv, toCsv, downloadFile } from "../utils/csv";
 
 const COLUMNS = ["name", "category", "unit", "price", "stock", "min"];
 
-export function readProducts(text) {
+function readProducts(text) {
   const [header = [], ...body] = parseCsv(text);
   const idx = Object.fromEntries(COLUMNS.map((c) => [c, header.findIndex((h) => h.trim().toLowerCase() === c)]));
   if (Object.values(idx).some((i) => i < 0)) return { error: `The first row must contain these columns: ${COLUMNS.join(", ")}.` };

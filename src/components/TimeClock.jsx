@@ -3,7 +3,7 @@ import Panel from "./Panel";
 import Button from "./Button";
 import StatusBadge from "./StatusBadge";
 import { inputClass } from "./Field";
-import { fullName } from "../lib/format";
+import { fullName } from "../utils/format";
 
 const STATUS_LABEL = { present: "Present", late: "Late", absent: "Absent" };
 const LATE_AFTER = 8 * 60 + 15;
@@ -12,7 +12,7 @@ const minutes = (label) => {
   const [, h, m, ap] = /^(\d+):(\d+)\s*(AM|PM)$/i.exec(label) ?? [];
   return ((Number(h) % 12) + (ap?.toUpperCase() === "PM" ? 12 : 0)) * 60 + Number(m);
 };
-export const statusOf = (rec) => (!rec?.timeIn ? "absent" : minutes(rec.timeIn) > LATE_AFTER ? "late" : "present");
+const statusOf = (rec) => (!rec?.timeIn ? "absent" : minutes(rec.timeIn) > LATE_AFTER ? "late" : "present");
 
 export default function TimeClockTable({ data, notify }) {
   const { employees, attendance, clockIn, clockOut } = data;

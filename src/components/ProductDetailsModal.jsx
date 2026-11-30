@@ -1,7 +1,7 @@
 import Modal from "./Modal";
 import Button from "./Button";
 import StockBadge from "./StockBadge";
-import { peso } from "../lib/format";
+import { peso } from "../utils/format";
 
 export default function ProductDetailsModal({
   product,
