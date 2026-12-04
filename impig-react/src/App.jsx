@@ -33,6 +33,7 @@ export default function App() {
   const [page, setPage] = useState("dash");
   const [requestPrefill, setRequestPrefill] = useState(null);
   const [toast, setToast] = useState("");
+  const [actionErrorVisible, setActionErrorVisible] = useState(false);
   const [theme, setTheme] = useState(() =>
     matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light",
   );
@@ -71,6 +72,21 @@ export default function App() {
     const timer = setTimeout(() => setToast(""), 2600);
     return () => clearTimeout(timer);
   }, [toast]);
+
+  useEffect(() => {
+    if (!data.actionError) {
+      setActionErrorVisible(false);
+      return;
+    }
+
+    setActionErrorVisible(true);
+    const fadeTimer = setTimeout(() => setActionErrorVisible(false), 5000);
+    const clearTimer = setTimeout(data.clearActionError, 5500);
+    return () => {
+      clearTimeout(fadeTimer);
+      clearTimeout(clearTimer);
+    };
+  }, [data.actionError, data.clearActionError]);
 
   const logout = () => {
     cart.reset();
@@ -235,7 +251,12 @@ export default function App() {
   return (
     <>
       {data.actionError && (
-        <div role="alert" className="fixed left-1/2 top-3 z-[100] -translate-x-1/2 rounded-lg bg-red-700 px-4 py-3 text-sm font-semibold text-white shadow-lg">
+        <div
+          role="alert"
+          className={`fixed left-1/2 top-3 z-[100] -translate-x-1/2 rounded-lg bg-red-700 px-4 py-3 text-sm font-semibold text-white shadow-lg transition-opacity duration-500 ${
+            actionErrorVisible ? "opacity-100" : "pointer-events-none opacity-0"
+          }`}
+        >
           {data.actionError}
           <button className="ml-3 text-white underline" onClick={data.clearActionError}>Dismiss</button>
         </div>

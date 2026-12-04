@@ -3,9 +3,11 @@ import Panel from "../components/Panel";
 import Button from "../components/Button";
 import Icon from "../components/Icon";
 import KpiCard from "../components/KpiCard";
+import ReceiptModal from "../components/pos/ReceiptModal";
 import { peso, kpeso, daysAgo, withinLastDays } from "../utils/format";
 import { toCsv, downloadFile } from "../utils/csv";
 import { PRINT_CSS } from "../constants/print";
+import { newestFirst } from "../services/salesService";
 
 const RANGES = [["1", "Today"], ["7", "7 days"], ["30", "30 days"]];
 
@@ -27,9 +29,11 @@ const Bars = ({ rows, color }) => {
 export default function Reports({ data, notify }) {
   const { transactions, sales: allSales } = data;
   const [range, setRange] = useState("7");
+  const [selectedSale, setSelectedSale] = useState(null);
   const days = Number(range);
 
   const sales = allSales.filter((s) => withinLastDays(s.date, days));
+  const recentSales = [...sales].sort(newestFirst).slice(0, 8);
   const spent = transactions.filter((t) => t.type === "Cash out" && withinLastDays(t.date, days));
   const revenue = sales.reduce((t, s) => t + s.total, 0);
   const expenses = spent.reduce((t, x) => t + x.amount, 0);
@@ -123,6 +127,47 @@ export default function Reports({ data, notify }) {
         </Panel>
       </div>
 
+      <Panel title="Recent sales">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[620px] border-collapse text-left text-sm">
+            <thead>
+              <tr className="border-b border-line text-muted">
+                {["Receipt", "Date", "Cashier", "Items", "Total", "Action"].map((heading) => (
+                  <th key={heading} className="px-2 py-2 text-[13px] font-semibold">
+                    {heading}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {recentSales.map((sale) => (
+                <tr key={sale.id} className="border-b border-line even:bg-soft">
+                  <td className="px-2 py-2 whitespace-nowrap">{sale.id}</td>
+                  <td className="px-2 py-2 whitespace-nowrap">{sale.date}</td>
+                  <td className="px-2 py-2">{sale.cashier}</td>
+                  <td className="px-2 py-2">{sale.items.reduce((count, item) => count + item.qty, 0)}</td>
+                  <td className="px-2 py-2 whitespace-nowrap">{peso(sale.total)}</td>
+                  <td className="px-2 py-2">
+                    <Button small onClick={() => setSelectedSale(sale)} aria-label={`View sale ${sale.id}`}>
+                      <Icon name="eye" className="h-3.5 w-3.5" />
+                      View
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+              {recentSales.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="px-2 py-4 text-center text-muted">
+                    No sales in this period.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </Panel>
+
+      <ReceiptModal sale={selectedSale} onClose={() => setSelectedSale(null)} />
     </div>
   );
 }

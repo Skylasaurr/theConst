@@ -6,6 +6,7 @@ import { pool, withTransaction } from "../db.js";
 import { HttpError, route } from "../errors.js";
 import { requireAuth, requireRole } from "../middleware/auth.js";
 import { aggregateSaleQuantities } from "../services/saleValidation.js";
+import { attendanceSessionAt, validateClockIn } from "../services/attendanceValidation.js";
 
 const router = Router();
 const owner = requireRole("owner");
@@ -99,8 +100,8 @@ router.post("/attendance/kiosk", attendanceKioskLimit, route(async (req, res) =>
     );
     if (!employee) throw new HttpError(404, "Active employee not found.");
 
-    const [[sessionRow]] = await conn.query("SELECT IF(CURRENT_TIME()<'12:00:00','AM','PM') AS session");
-    const session=sessionRow.session;
+    const [[clock]] = await conn.query("SELECT TIME_FORMAT(CURRENT_TIME(),'%H:%i:%s') AS nowTime");
+    const session = attendanceSessionAt(clock.nowTime);
     const [[existing]] = await conn.query(
       "SELECT * FROM attendance WHERE employee_id=? AND attendance_date=CURRENT_DATE() AND session=? FOR UPDATE",
       [employeeId,session],
@@ -115,14 +116,18 @@ router.post("/attendance/kiosk", attendanceKioskLimit, route(async (req, res) =>
 
     const action = existing?.time_in ? "out" : "in";
     if (action === "in" && existing) {
+      const timeIn = validateClockIn(session, clock.nowTime);
+      if (!timeIn) throw new HttpError(400, `The ${session} shift has ended; a new clock-in is not allowed.`);
       await conn.query(
-        "UPDATE attendance SET category_id=?,time_in=CURRENT_TIME() WHERE attendance_id=?",
-        [category.category_id, existing.attendance_id],
+        "UPDATE attendance SET category_id=?,time_in=? WHERE attendance_id=?",
+        [category.category_id, timeIn, existing.attendance_id],
       );
     } else if (action === "in") {
+      const timeIn = validateClockIn(session, clock.nowTime);
+      if (!timeIn) throw new HttpError(400, `The ${session} shift has ended; a new clock-in is not allowed.`);
       await conn.query(
-        "INSERT INTO attendance (employee_id,category_id,attendance_date,session,time_in) VALUES (?,?,CURRENT_DATE(),?,CURRENT_TIME())",
-        [employeeId, category.category_id,session],
+        "INSERT INTO attendance (employee_id,category_id,attendance_date,session,time_in) VALUES (?,?,CURRENT_DATE(),?,?)",
+        [employeeId, category.category_id, session, timeIn],
       );
     } else {
       await conn.query(
@@ -420,7 +425,12 @@ router.post("/attendance/:id", owner, route(async(req,res)=>{
     if(action==="out"&&(!existing?.time_in||existing?.time_out)) throw new HttpError(409,"Employee cannot time out at this time.");
     const [[category]]=await conn.query("SELECT category_id FROM attendance_category WHERE category_name='Present' LIMIT 1");
     if(!category) throw new HttpError(500,"Attendance categories are not configured.");
-    if(action==="in") await conn.query("INSERT INTO attendance (employee_id,category_id,attendance_date,session,time_in) VALUES (?,?,CURRENT_DATE(),?,CURRENT_TIME())",[employeeId,category.category_id,session]);
+    if(action==="in") {
+      const [[clock]]=await conn.query("SELECT TIME_FORMAT(CURRENT_TIME(),'%H:%i:%s') AS nowTime");
+      const timeIn=validateClockIn(session,clock.nowTime);
+      if(!timeIn) throw new HttpError(400,`The ${session} shift has ended; a new clock-in is not allowed.`);
+      await conn.query("INSERT INTO attendance (employee_id,category_id,attendance_date,session,time_in) VALUES (?,?,CURRENT_DATE(),?,?)",[employeeId,category.category_id,session,timeIn]);
+    }
     else await conn.query("UPDATE attendance SET time_out=CURRENT_TIME() WHERE employee_id=? AND attendance_date=CURRENT_DATE() AND session=? AND time_out IS NULL",[employeeId,session]);
     const [[row]]=await conn.query("SELECT time_in,time_out FROM attendance WHERE employee_id=? AND attendance_date=CURRENT_DATE() AND session=?",[employeeId,session]); return {session,timeIn:displayTime(row.time_in),timeOut:displayTime(row.time_out)};
   });
@@ -438,7 +448,9 @@ router.patch("/attendance/:id/:session", owner, route(async(req,res)=>{
     if(!match) throw new HttpError(400,`${label} must be a valid 24-hour time.`);
     return `${match[1]}:${match[2]}:${match[3]??"00"}`;
   };
-  const timeIn=parseTime(req.body.timeIn,"Time in");
+  const rawTimeIn=parseTime(req.body.timeIn,"Time in");
+  const timeIn=rawTimeIn ? validateClockIn(session,rawTimeIn) : null;
+  if(rawTimeIn&&!timeIn) throw new HttpError(400,`The ${session} shift has ended; a new clock-in is not allowed.`);
   const timeOut=parseTime(req.body.timeOut,"Time out");
   if(timeOut&&!timeIn) throw new HttpError(400,"A time in is required when a time out is set.");
   if(timeIn&&timeOut&&timeOut<=timeIn) throw new HttpError(400,"Time out must be later than time in.");
@@ -641,10 +653,15 @@ router.post("/requests/:id/decision", owner, route(async(req,res)=>{
       const [[category]]=await conn.query("SELECT category_id FROM attendance_category WHERE category_name='Present' LIMIT 1");
       if(!category) throw new HttpError(500,"Attendance categories are not configured.");
       if(!payload.timeIn) throw new HttpError(400,"Attendance correction must include a time-in.");
-      const timeIn=parseTime(payload.timeIn), timeOut=payload.timeOut?parseTime(payload.timeOut):null;
-      const [[existing]]=await conn.query("SELECT attendance_id FROM attendance WHERE employee_id=? AND attendance_date=CURRENT_DATE() FOR UPDATE",[employeeId]);
+      const rawTimeIn=parseTime(payload.timeIn);
+      const session=attendanceSessionAt(rawTimeIn);
+      const timeIn=validateClockIn(session,rawTimeIn);
+      if(!timeIn) throw new HttpError(400,`The ${session} shift has ended; a new clock-in is not allowed.`);
+      const timeOut=payload.timeOut?parseTime(payload.timeOut):null;
+      if(timeOut&&timeOut<=timeIn) throw new HttpError(400,"Time out must be later than time in.");
+      const [[existing]]=await conn.query("SELECT attendance_id FROM attendance WHERE employee_id=? AND attendance_date=CURRENT_DATE() AND session=? FOR UPDATE",[employeeId,session]);
       if(existing) await conn.query("UPDATE attendance SET category_id=?,time_in=?,time_out=? WHERE attendance_id=?",[category.category_id,timeIn,timeOut,existing.attendance_id]);
-      else await conn.query("INSERT INTO attendance (employee_id,category_id,attendance_date,time_in,time_out) VALUES (?,?,CURRENT_DATE(),?,?)",[employeeId,category.category_id,timeIn,timeOut]);
+      else await conn.query("INSERT INTO attendance (employee_id,category_id,attendance_date,session,time_in,time_out) VALUES (?,?,CURRENT_DATE(),?,?,?)",[employeeId,category.category_id,session,timeIn,timeOut]);
     }
     if(status==="approved"&&r.request_type==="void"){
       const ref=String(payload.saleId??"").replace(/^R-/,""); const saleNo=positiveInt(ref,"Sale ID");

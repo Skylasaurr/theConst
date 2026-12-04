@@ -1,16 +1,59 @@
-import { useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 const fromISO = (s) => new Date(s + "T00:00:00");
+const toISO = (date) =>
+  `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 const DAYS = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
 const pad = (n) => String(n).padStart(2, "0");
 
-export default function Calendar({ value, onPick, onClose, maxDate, marks = {}, ariaLabel = "Choose a date" }) {
+export default function Calendar({ value, onPick, onClose, maxDate, marks = {}, ariaLabel = "Choose a date", anchorRef }) {
+  const today = toISO(new Date());
+  const maximumISO = maxDate && maxDate < today ? maxDate : today;
   const [shown, setShown] = useState(() =>
-    value ? fromISO(value) : new Date(),
+    value && value <= today ? fromISO(value) : fromISO(today),
   );
+  const [position, setPosition] = useState(null);
+  const popupRef = useRef(null);
   const year = shown.getFullYear();
   const month = shown.getMonth();
-  const maximum = maxDate ? fromISO(maxDate) : null;
+  const maximum = fromISO(maximumISO);
+
+  useEffect(() => {
+    const closeOnOutsidePointer = (event) => {
+      if (popupRef.current?.contains(event.target)) return;
+      if (anchorRef?.current?.contains(event.target)) return;
+      onClose();
+    };
+
+    document.addEventListener("pointerdown", closeOnOutsidePointer);
+    return () => document.removeEventListener("pointerdown", closeOnOutsidePointer);
+  }, [anchorRef, onClose]);
+
+  useLayoutEffect(() => {
+    if (!anchorRef?.current) return;
+
+    const updatePosition = () => {
+      const anchor = anchorRef.current.getBoundingClientRect();
+      const popup = popupRef.current?.getBoundingClientRect();
+      const width = popup?.width ?? 288;
+      const height = popup?.height ?? 320;
+      const top =
+        anchor.bottom + height + 4 <= window.innerHeight
+          ? anchor.bottom + 4
+          : Math.max(8, anchor.top - height - 4);
+      const left = Math.max(8, Math.min(anchor.left, window.innerWidth - width - 8));
+
+      setPosition({ top, left });
+    };
+
+    updatePosition();
+    window.addEventListener("resize", updatePosition);
+    window.addEventListener("scroll", updatePosition, true);
+    return () => {
+      window.removeEventListener("resize", updatePosition);
+      window.removeEventListener("scroll", updatePosition, true);
+    };
+  }, [anchorRef, year, month]);
 
   const blanks = new Date(year, month, 1).getDay();
   const daysInMonth = new Date(year, month + 1, 0).getDate();
@@ -27,12 +70,12 @@ export default function Calendar({ value, onPick, onClose, maxDate, marks = {}, 
 
   return (
     <>
-      <div className="fixed inset-0 z-20" onClick={onClose} />
-
       <div
+        ref={popupRef}
         role="dialog"
         aria-label={ariaLabel}
-        className="absolute left-0 z-30 mt-1 w-72 rounded-md border-2 border-ink bg-surface p-2 text-ink shadow-lg"
+        className={`${anchorRef ? "fixed w-[min(18rem,calc(100vw-16px))]" : "absolute left-0 w-72"} z-30 rounded-md border-2 border-ink bg-surface p-2 text-ink shadow-lg`}
+        style={anchorRef ? { ...position, visibility: position ? "visible" : "hidden" } : undefined}
       >
         <div className="mb-2 flex items-center justify-between">
           <button
@@ -52,7 +95,7 @@ export default function Calendar({ value, onPick, onClose, maxDate, marks = {}, 
           <button
             type="button"
             onClick={() => move(1)}
-            disabled={maximum && new Date(year, month + 1, 1) > new Date(maximum.getFullYear(), maximum.getMonth(), 1)}
+            disabled={new Date(year, month + 1, 1) > new Date(maximum.getFullYear(), maximum.getMonth(), 1)}
             aria-label="Next month"
             className="cursor-pointer px-2 text-xl disabled:cursor-not-allowed disabled:opacity-40"
           >
@@ -72,7 +115,7 @@ export default function Calendar({ value, onPick, onClose, maxDate, marks = {}, 
           {cells.map((day, i) => {
             if (!day) return <div key={i} className="h-9 border border-line" />;
             const iso = `${year}-${pad(month + 1)}-${pad(day)}`;
-            const disabled = maximum && iso > maxDate;
+            const disabled = iso > maximumISO;
             return (
               <button
                 key={i}

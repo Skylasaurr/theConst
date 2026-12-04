@@ -360,7 +360,7 @@ export default function Expenses({ data, notify, role, submittedBy }) {
                   "Note",
                   "Type",
                   "Amount",
-                  ...(role === "cashier" ? [] : ["Action"]),
+                  "Action",
                 ].map((h) => (
                   <th key={h} className="p-3">
                     {h}
@@ -389,43 +389,52 @@ export default function Expenses({ data, notify, role, submittedBy }) {
                     {peso(t.amount)}
                   </td>
 
-                  {role !== "cashier" && (
-                    <td className="p-3">
-                    {t.editable === false ? (
-                        <span className="text-sm text-muted">
-                        POS sale {t.saleId ?? ""}
-                        </span>
-                      ) : (
-                      <div className="flex gap-2">
-                        <Button
-                          small
-                          onClick={() => setDialog({ type: "edit", item: t })}
-                          aria-label={`Edit ${t.category} ${t.date}`}
-                        >
-                          <Icon name="edit" className="h-3.5 w-3.5" />
-                          Edit
-                        </Button>
+                  <td className="p-3">
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        small
+                        onClick={() => setDialog({ type: "view", item: t })}
+                        aria-label={`View ${t.category} transaction on ${t.date}`}
+                      >
+                        <Icon name="eye" className="h-3.5 w-3.5" />
+                        View
+                      </Button>
+                      {role !== "cashier" && t.editable !== false && (
+                        <>
+                          <Button
+                            small
+                            onClick={() => setDialog({ type: "edit", item: t })}
+                            aria-label={`Edit ${t.category} ${t.date}`}
+                          >
+                            <Icon name="edit" className="h-3.5 w-3.5" />
+                            Edit
+                          </Button>
 
-                        <Button
-                          small
-                          variant="warning"
-                          onClick={() => setDialog({ type: "delete", item: t })}
-                          aria-label={`Delete ${t.category} ${t.date}`}
-                        >
-                          <Icon name="trash" className="h-3.5 w-3.5" />
-                          Delete
-                        </Button>
-                      </div>
+                          <Button
+                            small
+                            variant="warning"
+                            onClick={() => setDialog({ type: "delete", item: t })}
+                            aria-label={`Delete ${t.category} ${t.date}`}
+                          >
+                            <Icon name="trash" className="h-3.5 w-3.5" />
+                            Delete
+                          </Button>
+                        </>
                       )}
-                    </td>
-                  )}
+                      {t.editable === false && (
+                        <span className="self-center text-sm text-muted">
+                          POS sale {t.saleId ?? ""}
+                        </span>
+                      )}
+                    </div>
+                  </td>
                 </tr>
               ))}
 
               {rows.length === 0 && (
                 <tr>
                   <td
-                    colSpan=                    {role === "cashier" ? 5 : 6}
+                    colSpan={6}
                     className="p-4 text-center text-muted"
                   >
                     {transactions.length === 0
@@ -438,6 +447,38 @@ export default function Expenses({ data, notify, role, submittedBy }) {
           </table>
         </div>
       </section>
+
+      <Modal
+        open={dialog?.type === "view"}
+        title="Transaction details"
+        onClose={close}
+      >
+        {dialog?.item && (
+          <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+            <dt className="text-muted">Date</dt>
+            <dd className="m-0">{dialog.item.date}</dd>
+            <dt className="text-muted">Type</dt>
+            <dd className={`m-0 font-semibold ${dialog.item.type === "Cash in" ? "text-ok" : "text-bad"}`}>
+              {dialog.item.type}
+            </dd>
+            <dt className="text-muted">Category</dt>
+            <dd className="m-0">{dialog.item.category}</dd>
+            <dt className="text-muted">Note</dt>
+            <dd className="m-0 break-words">{dialog.item.note || "-"}</dd>
+            <dt className="text-muted">Amount</dt>
+            <dd className="m-0 font-semibold">{peso(dialog.item.amount)}</dd>
+            {dialog.item.saleId && (
+              <>
+                <dt className="text-muted">Related sale</dt>
+                <dd className="m-0">{dialog.item.saleId}</dd>
+              </>
+            )}
+          </dl>
+        )}
+        <div className="mt-4 flex justify-end">
+          <Button onClick={close}>Close</Button>
+        </div>
+      </Modal>
 
       <Modal
         open={dialog?.type === "edit"}

@@ -1,4 +1,8 @@
 export const REGULAR_DAILY_HOURS = 8;
+const SHIFT_TIMES = {
+  am: { start: 7 * 60 + 30, end: 11 * 60 + 30 },
+  pm: { start: 13 * 60, end: 17 * 60 },
+};
 
 export const DAY_CATEGORY_TAGS = {
   "Regular Holiday": "RH",
@@ -28,13 +32,32 @@ export const sessionHours = (timeIn, timeOut) => {
 
 const round2 = (n) => Math.round(n * 100) / 100;
 
+export const sessionOvertimeHours = (session, timeIn, timeOut) => {
+  const shift = SHIFT_TIMES[session];
+  if (!shift) throw new TypeError("Attendance session must be AM or PM.");
+
+  const start = parseMinutes(timeIn);
+  const end = parseMinutes(timeOut);
+  if (start === null || end === null || end <= start) return 0;
+  return round2(Math.max(0, end - shift.end) / 60);
+};
+
 export const dayHours = (record) => {
-  const am = sessionHours(record?.am?.timeIn, record?.am?.timeOut);
-  const pm = sessionHours(record?.pm?.timeIn, record?.pm?.timeOut);
-  const total = am + pm;
+  const sessionTotals = (session, times) => {
+    const shift = SHIFT_TIMES[session];
+    const start = parseMinutes(times?.timeIn);
+    const recordedEnd = parseMinutes(times?.timeOut);
+    if (start === null) return 0;
+
+    const end = recordedEnd ?? shift.end;
+    return Math.max(0, Math.min(end, shift.end) - Math.max(start, shift.start)) / 60;
+  };
+  const am = sessionTotals("am", record?.am);
+  const pm = sessionTotals("pm", record?.pm);
+  const regular = am + pm;
   return {
-    regular: round2(Math.min(total, REGULAR_DAILY_HOURS)),
-    overtime: round2(Math.max(0, total - REGULAR_DAILY_HOURS)),
-    total: round2(total),
+    regular: round2(Math.min(regular, REGULAR_DAILY_HOURS)),
+    overtime: 0,
+    total: round2(regular),
   };
 };

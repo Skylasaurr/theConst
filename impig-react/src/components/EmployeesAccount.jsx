@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef } from "react";
 import Panel from "./Panel";
 import Button from "./Button";
 import Modal from "./Modal";
@@ -15,13 +15,23 @@ const POSITIONS = [
   ["inventory", "Inventory Staff", "Inventory staff"],
 ];
 const needsAccount = (role) => !!role && role !== "staff";
+const MINIMUM_WORKER_AGE = 18;
 const BLANK = { first: "", middle: "", last: "", birthdate: "", contact: "", email: "", role: "", pos: "", hired: isoDate(), username: "", password: "", confirm: "" };
+
+const latestEligibleBirthdate = (today) => {
+  const [year, month, day] = today.split("-").map(Number);
+  const cutoffYear = year - MINIMUM_WORKER_AGE;
+  const cutoffDay = Math.min(day, new Date(cutoffYear, month, 0).getDate());
+  return `${cutoffYear}-${String(month).padStart(2, "0")}-${String(cutoffDay).padStart(2, "0")}`;
+};
 
 function EmployeeForm({ employee, employees, positions = [], onSubmit, onClose }) {
   const isAdd = !employee;
   const [f, setF] = useState(employee ? { ...BLANK, ...employee, password: "", confirm: "" } : BLANK);
   const [errors, setErrors] = useState({});
   const [calendar, setCalendar] = useState("");
+  const birthdateAnchor = useRef(null);
+  const hiredAnchor = useRef(null);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const regularPositions = positions.filter(
     (position) => !["administrator", "cashier", "inventory staff", "inventory"].includes(position.name.trim().toLowerCase()),
@@ -30,15 +40,17 @@ function EmployeeForm({ employee, employees, positions = [], onSubmit, onClose }
   const submit = (e) => {
     e.preventDefault();
     const found = {};
+    const today = isoDate();
     if (!f.first.trim()) found.first = "Enter the first name.";
     if (!f.last.trim()) found.last = "Enter the last name.";
     if (!f.birthdate) found.birthdate = "Select the birthdate.";
-    else if (f.birthdate > isoDate()) found.birthdate = "Birthdate can't be in the future.";
+    else if (f.birthdate > today) found.birthdate = "Birthdate can't be in the future.";
+    else if (f.birthdate > latestEligibleBirthdate(today)) found.birthdate = `Worker must be at least ${MINIMUM_WORKER_AGE} years old.`;
     if (!/^[0-9+()\s-]{7,}$/.test(f.contact.trim())) found.contact = "Enter a valid contact number.";
     if (!/^\S+@\S+\.\S+$/.test(f.email.trim())) found.email = "Enter a valid email address.";
     if (!f.role) found.role = "Select a position.";
     if (!f.hired) found.hired = "Select the date hired.";
-    if (f.hired > isoDate()) found.hired = "Date hired can't be in the future.";
+    if (f.hired > today) found.hired = "Date hired can't be in the future.";
     if (f.role === "staff" && !f.pos) found.pos = "Select a regular staff position.";
     if (needsAccount(f.role)) {
       const name = f.username.trim().toLowerCase();
@@ -77,10 +89,10 @@ function EmployeeForm({ employee, employees, positions = [], onSubmit, onClose }
         </Field>
         <Field label="Birthdate" required error={errors.birthdate}>
           <div className="relative">
-            <button type="button" className={`${inputClass} text-left`} onClick={() => setCalendar(calendar === "birthdate" ? "" : "birthdate")} aria-invalid={!!errors.birthdate}>
+            <button ref={birthdateAnchor} type="button" className={`${inputClass} text-left`} onClick={() => setCalendar(calendar === "birthdate" ? "" : "birthdate")} aria-invalid={!!errors.birthdate}>
               {f.birthdate || "Select birthdate"}
             </button>
-            {calendar === "birthdate" && <Calendar value={f.birthdate} maxDate={isoDate()} ariaLabel="Choose birthdate" onPick={(value) => setF({ ...f, birthdate: value })} onClose={() => setCalendar("")} />}
+            {calendar === "birthdate" && <Calendar anchorRef={birthdateAnchor} value={f.birthdate} maxDate={isoDate()} ariaLabel="Choose birthdate" onPick={(value) => setF({ ...f, birthdate: value })} onClose={() => setCalendar("")} />}
           </div>
         </Field>
         <Field label="Contact number" required error={errors.contact}>
@@ -97,10 +109,10 @@ function EmployeeForm({ employee, employees, positions = [], onSubmit, onClose }
         </Field>
         <Field label="Date hired" required error={errors.hired}>
           <div className="relative">
-            <button type="button" className={`${inputClass} text-left`} onClick={() => setCalendar(calendar === "hired" ? "" : "hired")} aria-invalid={!!errors.hired}>
+            <button ref={hiredAnchor} type="button" className={`${inputClass} text-left`} onClick={() => setCalendar(calendar === "hired" ? "" : "hired")} aria-invalid={!!errors.hired}>
               {f.hired || "Select date hired"}
             </button>
-            {calendar === "hired" && <Calendar value={f.hired} maxDate={isoDate()} ariaLabel="Choose date hired" onPick={(value) => setF({ ...f, hired: value })} onClose={() => setCalendar("")} />}
+            {calendar === "hired" && <Calendar anchorRef={hiredAnchor} value={f.hired} maxDate={isoDate()} ariaLabel="Choose date hired" onPick={(value) => setF({ ...f, hired: value })} onClose={() => setCalendar("")} />}
           </div>
         </Field>
         {f.role === "staff" && (

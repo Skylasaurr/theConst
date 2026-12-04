@@ -3,7 +3,7 @@ import Panel from "../components/Panel";
 import Button from "../components/Button";
 import Calendar from "../components/Calendar";
 import useLoading from "../hooks/useLoading";
-import { dayHours, dayMarks } from "../constants/attendance";
+import { dayHours, dayMarks, sessionOvertimeHours } from "../constants/attendance";
 
 const fromISO = (s) => new Date(s + "T00:00:00");
 const addDays = (d, n) => {
@@ -59,14 +59,22 @@ export default function WeeklyDtr({ employee, employees = [], data, onBack }) {
         const record = byDate[key];
         const classification = data.dayClassifications.find((item) => item.date === key);
         const hours = dayHours(record);
+        const amIn = record?.am?.timeIn ?? "";
+        const amOut = record?.am?.timeOut ?? "";
+        const pmIn = record?.pm?.timeIn ?? "";
+        const pmOut = record?.pm?.timeOut ?? "";
         return {
           iso: key,
           day: fmt(d, { weekday: "long" }),
           date: fmt(d, { month: "short", day: "numeric", year: "numeric" }),
-          amIn: record?.am?.timeIn ?? "",
-          amOut: record?.am?.timeOut ?? "",
-          pmIn: record?.pm?.timeIn ?? "",
-          pmOut: record?.pm?.timeOut ?? "",
+          amIn,
+          amOut,
+          pmIn,
+          pmOut,
+          amOvertime: sessionOvertimeHours("am", amIn, amOut),
+          pmOvertime: sessionOvertimeHours("pm", pmIn, pmOut),
+          acceptAmOt: false,
+          acceptPmOt: false,
           categoryId: classification?.categoryId ?? regularDay?.id,
           category: classification?.category ?? "Regular Day",
           hours: hours.regular,
@@ -89,6 +97,28 @@ export default function WeeklyDtr({ employee, employees = [], data, onBack }) {
     setReport((current) =>
       current ? { ...current, rows: current.rows.map((row) => (row.iso === key ? { ...row, categoryId: saved.categoryId, category: saved.category } : row)) } : current,
     );
+  };
+
+  const setOvertimeApproval = (key, session, accepted) => {
+    setReport((current) => {
+      if (!current) return current;
+      const rows = current.rows.map((row) => {
+        if (row.iso !== key) return row;
+        const updated = session === "am"
+          ? { ...row, acceptAmOt: accepted }
+          : { ...row, acceptPmOt: accepted };
+        return {
+          ...updated,
+          overtime: (updated.acceptAmOt ? updated.amOvertime : 0) +
+            (updated.acceptPmOt ? updated.pmOvertime : 0),
+        };
+      });
+      return {
+        ...current,
+        rows,
+        overtime: Math.round(rows.reduce((sum, row) => sum + row.overtime, 0) * 100) / 100,
+      };
+    });
   };
 
   const print = () => run("Preparing to print...", () => window.print());
@@ -199,7 +229,12 @@ export default function WeeklyDtr({ employee, employees = [], data, onBack }) {
             </div>
           </div>
           <div className="overflow-x-auto">
-            <DtrPaper report={report} dayCategories={data.dayCategories} onClassify={classifyDay} />
+            <DtrPaper
+              report={report}
+              dayCategories={data.dayCategories}
+              onClassify={classifyDay}
+              onOvertimeApproval={setOvertimeApproval}
+            />
           </div>
         </Panel>
       </div>
@@ -210,10 +245,15 @@ export default function WeeklyDtr({ employee, employees = [], data, onBack }) {
   );
 }
 
-function DtrPaper({ report, dayCategories = [], onClassify }) {
+function DtrPaper({ report, dayCategories = [], onClassify, onOvertimeApproval }) {
   const { person, start, end, rows, total, overtime } = report ?? {};
   const tableRows = rows ?? Array.from({ length: WORK_DAYS }, () => null);
   const border = "border border-[#1B2328]";
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  const currentMinutes = now.getHours() * 60 + now.getMinutes();
+  const isMissedClockOut = (iso, timeIn, timeOut, shiftEnd) =>
+    Boolean(timeIn && !timeOut && iso && (iso < today || (iso === today && currentMinutes >= shiftEnd)));
   return (
     <div
       id="dtr-paper"
@@ -237,10 +277,14 @@ function DtrPaper({ report, dayCategories = [], onClassify }) {
         </div>
       </div>
 
+      <p className="no-print mb-0 mt-3 text-xs">
+        Approve AM and PM overtime independently. Only recorded time beyond the shift end is eligible.
+      </p>
+
       <table className="mt-3 w-full border-collapse text-center text-xs">
         <thead>
           <tr className="bg-[#D9D9D9] text-[10px] uppercase">
-            {["Day", "Date", "Day category", "AM In", "AM Out", "PM In", "PM Out", "Regular hours", "Overtime", "Edit"].map((h) => (
+            {["Day", "Date", "Day category", "AM In", "AM Out", "PM In", "PM Out", "Regular hours", "OT approved", "Overtime", "Edit"].map((h) => (
               <th key={h} className={`${border} py-1 ${h === "Edit" ? "no-print" : ""}`}>
                 {h}
               </th>
@@ -254,10 +298,48 @@ function DtrPaper({ report, dayCategories = [], onClassify }) {
               <td className={border}>{r?.date}</td>
               <td className={border}>{r?.category ?? "Regular Day"}</td>
               <td className={border}>{r?.amIn}</td>
-              <td className={border}>{r?.amOut}</td>
+              <td className={border}>
+                {isMissedClockOut(r?.iso, r?.amIn, r?.amOut, 11 * 60 + 30) ? "Missed punch" : r?.amOut}
+              </td>
               <td className={border}>{r?.pmIn}</td>
-              <td className={border}>{r?.pmOut}</td>
+              <td className={border}>
+                {isMissedClockOut(r?.iso, r?.pmIn, r?.pmOut, 17 * 60) ? "Missed punch" : r?.pmOut}
+              </td>
               <td className={border}>{r?.hours}</td>
+              <td className={border}>
+                <div className="no-print">
+                  {r?.iso && (
+                    <div className="flex justify-center gap-2">
+                      <label className="flex items-center gap-1">
+                        <input
+                          type="checkbox"
+                          aria-label={`Accept AM overtime for ${r.date}`}
+                          checked={r.acceptAmOt}
+                          disabled={!r.amOvertime}
+                          onChange={(e) => onOvertimeApproval(r.iso, "am", e.target.checked)}
+                        />
+                        AM
+                      </label>
+                      <label className="flex items-center gap-1">
+                        <input
+                          type="checkbox"
+                          aria-label={`Accept PM overtime for ${r.date}`}
+                          checked={r.acceptPmOt}
+                          disabled={!r.pmOvertime}
+                          onChange={(e) => onOvertimeApproval(r.iso, "pm", e.target.checked)}
+                        />
+                        PM
+                      </label>
+                    </div>
+                  )}
+                </div>
+                <span className="hidden print:inline">
+                  {r?.iso &&
+                    (r.acceptAmOt || r.acceptPmOt
+                      ? [r.acceptAmOt && "AM", r.acceptPmOt && "PM"].filter(Boolean).join(" / ")
+                      : "None")}
+                </span>
+              </td>
               <td className={border}>{r?.overtime}</td>
               <td className={`${border} no-print`}>
                 {r?.iso && <select

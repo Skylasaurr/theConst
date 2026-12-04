@@ -47,6 +47,7 @@ export default function useAdminData(enabled = false) {
       return null;
     }
   }, []);
+  const clearActionError = useCallback(() => setActionError(""), []);
   const reload = async () => {
     await refresh(true);
   };
@@ -324,7 +325,7 @@ export default function useAdminData(enabled = false) {
     loading,
     loadError,
     actionError,
-    clearActionError: () => setActionError(""),
+    clearActionError,
     refresh,
     addProduct,
     updateProduct,

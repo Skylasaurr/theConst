@@ -40,15 +40,7 @@ export default function MySalesPanel({ sales, pendingVoids, onView, onRequestVoi
               const locked = variant !== "present";
               return (
                 <tr key={sale.id} className="border-b border-line">
-                  <td className="px-2 py-2 whitespace-nowrap">
-                    <button
-                      type="button"
-                      onClick={() => onView(sale)}
-                      className="cursor-pointer text-ink underline decoration-line underline-offset-2 hover:decoration-accent"
-                    >
-                      {sale.id}
-                    </button>
-                  </td>
+                  <td className="px-2 py-2 whitespace-nowrap">{sale.id}</td>
                   <td className="px-2 py-2 whitespace-nowrap">{shortDateTime(sale.createdAt)}</td>
                   <td className="px-2 py-2">
                     <span className="block max-w-[260px] truncate" title={summary(sale)}>
@@ -66,6 +58,9 @@ export default function MySalesPanel({ sales, pendingVoids, onView, onRequestVoi
                   </td>
                   <td className="px-2 py-2 text-right">
                     <div className="flex justify-end gap-1">
+                      <Button small onClick={() => onView(sale)}>
+                        View
+                      </Button>
                       {["GCash", "Other E-Payment"].includes(sale.payment?.method) && (
                         <Button small disabled={sale.status === "voided"} onClick={() => onEditPayment(sale)}>
                           Edit payment

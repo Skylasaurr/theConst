@@ -1,9 +1,20 @@
 # IMPIG Construction Supply
 
-This repository contains the IMPIG Construction Supply application and API:
+IMPIG Construction Supply is a role-based inventory, sales, cash-flow, and
+employee attendance system. The repository contains two separately run
+applications:
 
-- `impig-react/` — React + Vite frontend. See [the frontend README](impig-react/README.md).
-- `impig-api/` — Node.js API and database migrations. See [the API README](impig-api/README.md).
+- `impig-react/` — React + Vite web application. See the [frontend README](impig-react/README.md)
+  for available roles, DTR behavior, and local development commands.
+- `impig-api/` — Node.js API and MySQL migrations. See the [API README](impig-api/README.md)
+  for database configuration, security notes, and test commands.
+
+## Local development
+
+Run the frontend and API from their own directories. The API requires a
+provisioned MySQL database and environment configuration; follow its README
+before starting it. The frontend defaults to the local API URL and can be
+configured with `VITE_API_URL`.
 
 The GitHub Pages workflow builds and deploys the frontend from `impig-react/`.
-The API is source code only; configure and deploy it separately according to its README.
+The API is source code only and must be configured and deployed separately.

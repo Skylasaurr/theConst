@@ -9,13 +9,13 @@ import { fullName, isoDate } from "../utils/format";
 import { dayMarks } from "../constants/attendance";
 
 const STATUS_LABEL = { present: "Present", late: "Late", absent: "Absent" };
-const LATE_AFTER = 8 * 60 + 15;
+const SHIFT_START = { AM: 7 * 60 + 30, PM: 13 * 60 };
 
 const minutes = (label) => {
   const [, h, m, ap] = /^(\d+):(\d+)\s*(AM|PM)$/i.exec(label) ?? [];
   return ((Number(h) % 12) + (ap?.toUpperCase() === "PM" ? 12 : 0)) * 60 + Number(m);
 };
-const statusOf = (rec) => (!rec?.timeIn ? "absent" : minutes(rec.timeIn) > LATE_AFTER ? "late" : "present");
+const statusOf = (rec, session) => (!rec?.timeIn ? "absent" : minutes(rec.timeIn) > SHIFT_START[session] ? "late" : "present");
 
 export default function TimeClockTable({ data, notify }) {
   const { employees, attendance, clockIn, clockOut, correctAttendance } = data;
@@ -80,8 +80,8 @@ export default function TimeClockTable({ data, notify }) {
             {rows.map((e) => {
               return ["am", "pm"].map((session) => {
                 const rec = attendance[e.id]?.[session] ?? {};
-                const status = statusOf(rec);
                 const sessionLabel=session.toUpperCase();
+                const status = statusOf(rec, sessionLabel);
                 return (
                   <tr key={`${e.id}-${session}`} className="border-b border-line">
                     <td>{fullName(e)} · {e.pos}</td>
