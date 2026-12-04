@@ -5,7 +5,7 @@ import StatusBadge from "../components/StatusBadge";
 import RequestReviewModal, { STATUS_LABEL, STATUS_VARIANT } from "../components/RequestReviewModal";
 import { inputClass } from "../components/Field";
 
-const TABS = [["pending", "Pending"], ["approved", "Approved"], ["rejected", "Rejected"], ["all", "All"]];
+const TABS = [["pending", "Pending"], ["appeal_pending", "Appeals"], ["approved", "Approved"], ["rejected", "Rejected"], ["all", "All"]];
 
 export default function RequestsPage({ data, onDecide }) {
   const { requests, products } = data;
@@ -47,11 +47,11 @@ export default function RequestsPage({ data, onDecide }) {
               <tr key={r.id} className="border-b border-line">
                 <td><span className="text-muted">{r.id}</span> · {r.text}</td>
                 <td>{r.by}</td>
-                <td>{r.reason}</td>
+                <td>{r.reason}{r.appealReason && <p className="m-0 mt-1 text-xs text-muted">Appeal: {r.appealReason}</p>}</td>
                 <td><StatusBadge variant={STATUS_VARIANT[r.status]}>{STATUS_LABEL[r.status]}</StatusBadge></td>
                 <td className="text-right">
-                  <Button small variant={r.status === "pending" ? "primary" : "default"} onClick={() => setOpen(r)}>
-                    {r.status === "pending" ? "Review" : "View"}
+                  <Button small variant={["pending", "appeal_pending"].includes(r.status) ? "primary" : "default"} onClick={() => setOpen(r)}>
+                    {["pending", "appeal_pending"].includes(r.status) ? "Review" : "View"}
                   </Button>
                 </td>
               </tr>

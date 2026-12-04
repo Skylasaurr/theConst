@@ -9,7 +9,6 @@ import DataTable from "./DataTable";
 import SalesChart from "./SalesChart";
 import { peso, daysAgo, withinLastDays } from "../lib/format";
 import { toCsv, downloadFile } from "../lib/csv";
-import { salesRecords } from "../data/system";
 
 const RANGES = [
   ["1", "Today"],
@@ -32,7 +31,8 @@ const dayLabel = (iso) =>
   new Date(`${iso}T00:00:00`).toLocaleDateString("en-PH", { weekday: "short" });
 const itemCount = (sale) => sale.items.reduce((t, i) => t + i.qty, 0);
 
-export default function SalesReport({ notify, cashierName }) {
+export default function SalesReport({ data, notify, cashierName }) {
+  const salesRecords = data?.sales ?? [];
   const [range, setRange] = useState("7");
   const [query, setQuery] = useState("");
   const [receipt, setReceipt] = useState(null);
@@ -45,7 +45,7 @@ export default function SalesReport({ notify, cashierName }) {
       salesRecords
         .filter((s) => withinLastDays(s.date, days))
         .sort((a, b) => (a.id < b.id ? 1 : -1)),
-    [days],
+    [days, salesRecords],
   );
 
   const total = sales.reduce((t, s) => t + s.total, 0);
@@ -63,7 +63,7 @@ export default function SalesReport({ notify, cashierName }) {
           .reduce((t, s) => t + s.total, 0),
       };
     });
-  }, [days]);
+  }, [days, salesRecords]);
 
   const topProducts = useMemo(() => {
     const byName = {};

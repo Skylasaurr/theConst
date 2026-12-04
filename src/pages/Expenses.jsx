@@ -6,16 +6,18 @@ import ConfirmDialog from "../components/ConfirmDialog";
 import Icon from "../components/Icon";
 import { peso, isoDate, daysAgo } from "../utils/format";
 
-const CATEGORIES = [
-  "Stock purchase",
-  "Fuel & delivery",
-  "Utilities",
-  "Sales",
-  "Repayment",
-  "Salaries",
-  "Supplies",
-  "Other",
-];
+const CATEGORIES = {
+  "Cash in": ["Sales", "Repayment", "Other"],
+  "Cash out": [
+    "Stock purchase",
+    "Fuel & delivery",
+    "Utilities",
+    "Salaries",
+    "Supplies",
+    "Other",
+  ],
+};
+const ALL_CATEGORIES = [...new Set(Object.values(CATEGORIES).flat())];
 
 const card = "rounded-lg border border-line bg-surface p-4";
 
@@ -219,7 +221,16 @@ function TransactionForm({ initial, submitLabel, onSubmit, onCancel }) {
       </Field>
 
       <Field label="Type">
-        <select className={inputClass} value={f.type} onChange={set("type")}>
+        <select className={inputClass} value={f.type}         onChange={(e) => {
+          const type = e.target.value;
+          setF({
+            ...f,
+            type,
+            category: CATEGORIES[type].includes(f.category)
+              ? f.category
+              : CATEGORIES[type][0],
+          });
+        }}>
           <option>Cash in</option>
           <option>Cash out</option>
         </select>
@@ -231,7 +242,7 @@ function TransactionForm({ initial, submitLabel, onSubmit, onCancel }) {
           value={f.category}
           onChange={set("category")}
         >
-          {CATEGORIES.map((c) => (
+          {CATEGORIES[f.type].map((c) => (
             <option key={c}>{c}</option>
           ))}
         </select>
@@ -319,25 +330,25 @@ export default function Expenses({ data, notify, role, submittedBy }) {
           .includes(q.trim().toLowerCase()),
     );
 
-  const add = (values) => {
+  const add = async (values) => {
     if (role === "cashier") {
-      data.submitTransactionRequest(values, submittedBy);
+      if (!(await data.submitTransactionRequest(values, submittedBy))) return;
       notify("Transaction submitted for admin review");
       return;
     }
 
-    data.addTransaction(values);
+    if (!(await data.addTransaction(values))) return;
     notify(`${values.type} of ${peso(values.amount)} recorded`);
   };
 
-  const save = (values) => {
-    data.updateTransaction(dialog.item.id, values);
+  const save = async (values) => {
+    if (!(await data.updateTransaction(dialog.item.id, values))) return;
     notify("Transaction updated");
     close();
   };
 
-  const remove = () => {
-    data.deleteTransaction(dialog.item.id);
+  const remove = async () => {
+    if (!(await data.deleteTransaction(dialog.item.id))) return;
     notify("Transaction deleted");
     close();
   };
@@ -447,7 +458,7 @@ export default function Expenses({ data, notify, role, submittedBy }) {
             aria-label="Filter by category"
             className={`${inputClass} w-auto`}
           >
-            {["All", ...CATEGORIES].map((v) => (
+            {["All", ...new Set([...ALL_CATEGORIES, ...transactions.map((t) => t.category)])].map((v) => (
               <option key={v}>{v}</option>
             ))}
           </select>
@@ -494,9 +505,9 @@ export default function Expenses({ data, notify, role, submittedBy }) {
 
                   {role !== "cashier" && (
                     <td className="p-3">
-                      {t.saleId ? (
+                    {t.editable === false ? (
                         <span className="text-sm text-muted">
-                          POS sale {t.saleId}
+                        POS sale {t.saleId ?? ""}
                         </span>
                       ) : (
                       <div className="flex gap-2">
@@ -528,7 +539,7 @@ export default function Expenses({ data, notify, role, submittedBy }) {
               {rows.length === 0 && (
                 <tr>
                   <td
-                    colSpan={role === "cashier" ? 5 : 6}
+                    colSpan=                    {role === "cashier" ? 5 : 6}
                     className="p-4 text-center text-muted"
                   >
                     {transactions.length === 0

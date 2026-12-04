@@ -47,6 +47,8 @@ export default function ReceiptModal({ sale, onClose }) {
               <>
                 <hr className="my-2 border-dashed border-neutral-400" />
                 <Row label={`Payment (${sale.payment.method})`} value={peso(sale.payment.received)} />
+                {sale.payment.reference && <Row label="Reference" value={sale.payment.reference} />}
+                {sale.payment.otherMethod && <Row label="E-payment method" value={sale.payment.otherMethod} />}
                 <Row label="Change" value={peso(sale.payment.change)} />
               </>
             )}

@@ -1,16 +1,21 @@
+import { useEffect, useState } from "react";
 import Modal from "./Modal";
 import Button from "./Button";
 import StatusBadge from "./StatusBadge";
 import { peso } from "../utils/format";
+import { inputClass } from "./Field";
 
-export const STATUS_VARIANT = { pending: "late", approved: "present", rejected: "absent" };
-export const STATUS_LABEL = { pending: "Pending", approved: "Approved", rejected: "Rejected" };
+export const STATUS_VARIANT = { pending: "late", appeal_pending: "late", approved: "present", rejected: "absent" };
+export const STATUS_LABEL = { pending: "Pending", appeal_pending: "Appeal pending", approved: "Approved", rejected: "Rejected" };
 
 export default function RequestReviewModal({ request, products, onClose, onDecide }) {
-  const product = request?.type === "stock" ? products.find((p) => p.id === request.payload.productId) : null;
-  const decide = (status) => {
-    onDecide(request, status);
-    onClose();
+  const [rejectionReason, setRejectionReason] = useState("");
+  useEffect(() => setRejectionReason(""), [request?.id]);
+  const product = ["stock", "restock"].includes(request?.type) ? products.find((p) => p.id === request.payload.productId) : null;
+  const decide = async (status) => {
+    if (status === "rejected" && !rejectionReason.trim()) return;
+    const result=await onDecide(request, status, status === "rejected" ? rejectionReason.trim() : undefined);
+    if(result) onClose();
   };
   return (
     <Modal open={!!request} title="Review request" onClose={onClose}>
@@ -20,10 +25,21 @@ export default function RequestReviewModal({ request, products, onClose, onDecid
           <p className="m-0 mb-2 text-muted">
             From {request.by}. Reason: {request.reason}.
           </p>
+          {request.decisionReason && (
+            <p className="m-0 mb-2 text-sm text-bad">Admin rejection reason: {request.decisionReason}</p>
+          )}
+          {request.appealReason && (
+            <p className="m-0 mb-2 text-sm">Employee appeal: {request.appealReason}</p>
+          )}
           {product && (
             <p className="m-0 mb-2 text-sm">
-              Approving changes {product.name} from <b>{product.stock}</b> to <b>{request.payload.stock}</b> {product.unit}.
+              {request.type === "restock"
+                ? <>Approving adds <b>{request.payload.quantity}</b> {product.unit} to {product.name}.</>
+                : <>Approving changes {product.name} from <b>{product.stock}</b> to <b>{request.payload.stock}</b> {product.unit}.</>}
             </p>
+          )}
+          {["product_add", "product_edit", "category_add", "category_edit"].includes(request.type) && (
+            <pre className="max-h-48 overflow-auto rounded bg-soft p-3 text-xs">{JSON.stringify(request.payload, null, 2)}</pre>
           )}
           {request.type === "dtr" && (
             <p className="m-0 mb-2 text-sm">
@@ -49,9 +65,16 @@ export default function RequestReviewModal({ request, products, onClose, onDecid
           </p>
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={onClose}>Close</Button>
-            {request.status === "pending" && (
+            {["pending", "appeal_pending"].includes(request.status) && (
               <>
-                <Button variant="warning" onClick={() => decide("rejected")}>Reject</Button>
+                <input
+                  aria-label="Rejection reason"
+                  placeholder="Reason required to reject"
+                  value={rejectionReason}
+                  onChange={(e) => setRejectionReason(e.target.value)}
+                  className={`${inputClass} max-w-56`}
+                />
+                <Button variant="warning" disabled={!rejectionReason.trim()} onClick={() => decide("rejected")}>Reject</Button>
                 <Button variant="primary" onClick={() => decide("approved")}>Approve</Button>
               </>
             )}

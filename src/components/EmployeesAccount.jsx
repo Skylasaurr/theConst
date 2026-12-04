@@ -6,22 +6,26 @@ import Field, { inputClass } from "./Field";
 import ConfirmDialog from "./ConfirmDialog";
 import Icon from "./Icon";
 import { fullName, isoDate } from "../utils/format";
-import { DEMO_USER } from "../data/accounts";
+import Calendar from "./Calendar";
 
 const POSITIONS = [
   ["cashier", "Cashier", "Cashier"],
   ["owner", "Admin", "Administrator"],
-  ["staff", "Staff", "Staff"],
+  ["staff", "Staff", "Sales helper"],
   ["inventory", "Inventory Staff", "Inventory staff"],
 ];
 const needsAccount = (role) => !!role && role !== "staff";
-const BLANK = { first: "", middle: "", last: "", birthdate: "", contact: "", email: "", role: "", hired: isoDate(), username: "", password: "", confirm: "" };
+const BLANK = { first: "", middle: "", last: "", birthdate: "", contact: "", email: "", role: "", pos: "", hired: isoDate(), username: "", password: "", confirm: "" };
 
-function EmployeeForm({ employee, employees, onSubmit, onClose }) {
+function EmployeeForm({ employee, employees, positions = [], onSubmit, onClose }) {
   const isAdd = !employee;
   const [f, setF] = useState(employee ? { ...BLANK, ...employee, password: "", confirm: "" } : BLANK);
   const [errors, setErrors] = useState({});
+  const [calendar, setCalendar] = useState("");
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  const regularPositions = positions.filter(
+    (position) => !["administrator", "cashier", "inventory staff", "inventory"].includes(position.name.trim().toLowerCase()),
+  );
 
   const submit = (e) => {
     e.preventDefault();
@@ -34,11 +38,13 @@ function EmployeeForm({ employee, employees, onSubmit, onClose }) {
     if (!/^\S+@\S+\.\S+$/.test(f.email.trim())) found.email = "Enter a valid email address.";
     if (!f.role) found.role = "Select a position.";
     if (!f.hired) found.hired = "Select the date hired.";
+    if (f.hired > isoDate()) found.hired = "Date hired can't be in the future.";
+    if (f.role === "staff" && !f.pos) found.pos = "Select a regular staff position.";
     if (needsAccount(f.role)) {
       const name = f.username.trim().toLowerCase();
       if (!name) found.username = "Enter a username.";
       else if (employees.some((x) => x.id !== employee?.id && x.username.toLowerCase() === name)) found.username = "That username is already taken.";
-      if (isAdd || f.password) {
+      if (!employee?.username || f.password) {
         if (f.password.length < 8) found.password = "Use at least 8 characters.";
         else if (f.password !== f.confirm) found.confirm = "Passwords do not match.";
       }
@@ -47,13 +53,13 @@ function EmployeeForm({ employee, employees, onSubmit, onClose }) {
     if (Object.keys(found).length) return;
 
     const [, , defaultPos] = POSITIONS.find(([role]) => role === f.role);
-    const keepPos = employee && employee.role === f.role ? employee.pos : defaultPos;
+    const keepPos = f.role === "staff" ? f.pos : (employee && employee.role === f.role ? employee.pos : defaultPos);
     onSubmit({
       first: f.first.trim(), middle: f.middle.trim(), last: f.last.trim(),
       birthdate: f.birthdate, contact: f.contact.trim(), email: f.email.trim(),
       role: f.role, pos: keepPos, hired: f.hired,
-      username: needsAccount(f.role) ? f.username.trim() : "",
       created: employee?.created ?? isoDate(),
+      ...(needsAccount(f.role) ? { username: f.username.trim(), password: f.password } : {}),
     });
   };
 
@@ -70,7 +76,12 @@ function EmployeeForm({ employee, employees, onSubmit, onClose }) {
           <input className={inputClass} value={f.last} onChange={set("last")} placeholder="Enter last name" aria-invalid={!!errors.last} />
         </Field>
         <Field label="Birthdate" required error={errors.birthdate}>
-          <input type="date" className={inputClass} value={f.birthdate} max={isoDate()} onChange={set("birthdate")} aria-invalid={!!errors.birthdate} />
+          <div className="relative">
+            <button type="button" className={`${inputClass} text-left`} onClick={() => setCalendar(calendar === "birthdate" ? "" : "birthdate")} aria-invalid={!!errors.birthdate}>
+              {f.birthdate || "Select birthdate"}
+            </button>
+            {calendar === "birthdate" && <Calendar value={f.birthdate} maxDate={isoDate()} ariaLabel="Choose birthdate" onPick={(value) => setF({ ...f, birthdate: value })} onClose={() => setCalendar("")} />}
+          </div>
         </Field>
         <Field label="Contact number" required error={errors.contact}>
           <input type="tel" className={inputClass} value={f.contact} onChange={set("contact")} placeholder="Enter contact number" aria-invalid={!!errors.contact} />
@@ -85,8 +96,23 @@ function EmployeeForm({ employee, employees, onSubmit, onClose }) {
           </select>
         </Field>
         <Field label="Date hired" required error={errors.hired}>
-          <input type="date" className={inputClass} value={f.hired} onChange={set("hired")} aria-invalid={!!errors.hired} />
+          <div className="relative">
+            <button type="button" className={`${inputClass} text-left`} onClick={() => setCalendar(calendar === "hired" ? "" : "hired")} aria-invalid={!!errors.hired}>
+              {f.hired || "Select date hired"}
+            </button>
+            {calendar === "hired" && <Calendar value={f.hired} maxDate={isoDate()} ariaLabel="Choose date hired" onPick={(value) => setF({ ...f, hired: value })} onClose={() => setCalendar("")} />}
+          </div>
         </Field>
+        {f.role === "staff" && (
+          <Field label="Regular position" required error={errors.pos}>
+            <select className={inputClass} value={f.pos} onChange={set("pos")} aria-invalid={!!errors.pos}>
+              <option value="" disabled>Select a position</option>
+              {regularPositions.map((position) => (
+                <option key={position.id} value={position.name}>{position.name}</option>
+              ))}
+            </select>
+          </Field>
+        )}
 
         {f.role && !needsAccount(f.role) && (
           <p className="m-0 text-sm text-muted sm:col-span-2">Regular staff don't need an account, so no username or password is required.</p>
@@ -96,7 +122,7 @@ function EmployeeForm({ employee, employees, onSubmit, onClose }) {
             <Field label="Username" required error={errors.username}>
               <input className={inputClass} value={f.username} onChange={set("username")} placeholder="Enter username" autoComplete="off" aria-invalid={!!errors.username} />
             </Field>
-            <Field label={isAdd ? "Password" : "New password"} required={isAdd} error={errors.password} hint={isAdd ? undefined : "Leave blank to keep the current password."}>
+            <Field label={isAdd || !employee?.username ? "Password" : "New password"} required={isAdd || !employee?.username} error={errors.password} hint={isAdd || !employee?.username ? undefined : "Leave blank to keep the current password."}>
               <input type="password" className={inputClass} value={f.password} onChange={set("password")} placeholder="Enter password" autoComplete="new-password" aria-invalid={!!errors.password} />
             </Field>
             {(isAdd || f.password) && (
@@ -129,23 +155,25 @@ export default function EmployeesAccount({ data, notify, currentUserId }) {
       `${fullName(e)} ${e.no} ${e.pos} ${e.created}`.toLowerCase().includes(q.trim().toLowerCase()),
   );
 
-  const save = (values) => {
+  const save = async (values) => {
     if (dialog.type === "add") {
-      const { no } = data.addEmployee(values);
+      const created = await data.addEmployee(values);
+      if (!created) return;
+      const { no } = created;
       notify(`${fullName(values)} added as ${no}`);
     } else {
-      data.updateEmployee(dialog.employee.id, values);
+      if (!(await data.updateEmployee(dialog.employee.id, values))) return;
       notify(`Saved changes to ${fullName(values)}`);
     }
     close();
   };
-  const remove = () => {
-    data.deleteEmployee(dialog.employee.id);
+  const remove = async () => {
+    if (!(await data.deleteEmployee(dialog.employee.id))) return;
     notify(`${fullName(dialog.employee)} deleted`);
     close();
   };
 
-  const isLocked = (e) => e.id === currentUserId || Object.values(DEMO_USER).includes(e.id);
+  const isLocked = (e) => e.id === currentUserId || e.role === "owner";
 
   return (
     <Panel>
@@ -225,7 +253,7 @@ export default function EmployeesAccount({ data, notify, currentUserId }) {
         size="lg"
         onClose={close}
       >
-        <EmployeeForm employee={dialog?.employee ?? null} employees={employees} onSubmit={save} onClose={close} />
+        <EmployeeForm employee={dialog?.employee ?? null} employees={employees} positions={data.positions} onSubmit={save} onClose={close} />
       </Modal>
 
       <ConfirmDialog

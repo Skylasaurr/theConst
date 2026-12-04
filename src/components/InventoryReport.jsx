@@ -6,9 +6,8 @@ import KpiCard from "./KpiCard";
 import BarList from "./BarList";
 import DataTable from "./DataTable";
 import StockBadge, { stockStatus } from "./StockBadge";
-import { peso } from "../lib/format";
+import { peso, withinLastDays } from "../lib/format";
 import { toCsv, downloadFile } from "../lib/csv";
-import { salesRecords } from "../data/system";
 
 const PRINT_CSS = `@media print {
   #main-nav, header, .hazard, .no-print { display: none !important; }
@@ -34,7 +33,7 @@ const FILTERS = [
 ];
 
 export default function InventoryReport({ data, notify, preparedBy }) {
-  const { products } = data;
+  const { products, sales = [] } = data;
   const [filter, setFilter] = useState("all");
   const [category, setCategory] = useState("all");
   const [query, setQuery] = useState("");
@@ -42,10 +41,10 @@ export default function InventoryReport({ data, notify, preparedBy }) {
 
   const sold30 = useMemo(() => {
     const m = {};
-    for (const s of salesRecords)
+    for (const s of sales.filter((sale) => withinLastDays(sale.date, 30)))
       for (const it of s.items) m[it.productId] = (m[it.productId] ?? 0) + it.qty;
     return m;
-  }, []);
+  }, [sales]);
 
   const counts = { ok: 0, low: 0, out: 0 };
   let units = 0;

@@ -1,4 +1,4 @@
-export const PAYMENT_METHODS = ['Cash', 'GCash']
+export const PAYMENT_METHODS = ['Cash', 'GCash', 'Other E-Payment']
 
 export const SALE_STATUS = {
   paid: 'paid',

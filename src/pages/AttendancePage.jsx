@@ -1,23 +1,23 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Html5Qrcode } from "html5-qrcode";
-import { fullName } from "../utils/format";
+import { api } from "../services/apiClient";
 
-export default function AttendancePage({ data, notify, onBack }) {
-  const { employees, attendance, clockIn, clockOut } = data;
-
+export default function AttendancePage({ onBack }) {
   const [employeeId, setEmployeeId] = useState("");
   const [currentTime, setCurrentTime] = useState(new Date());
   const [scanning, setScanning] = useState(false);
   const [cameraStarting, setCameraStarting] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [feedback, setFeedback] = useState(null);
+  const [records, setRecords] = useState([]);
+  const [recordsError, setRecordsError] = useState("");
 
   const inputRef = useRef(null);
   const scannerRef = useRef(null);
   const processingRef = useRef(false);
   const lastScannedIdRef = useRef(null);
   const noQrFramesRef = useRef(0);
-  const attendanceRef = useRef(attendance);
-  attendanceRef.current = attendance;
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -25,6 +25,38 @@ export default function AttendancePage({ data, notify, onBack }) {
     }, 1000);
 
     return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    let timer;
+    const refreshRecords = async () => {
+      try {
+        const rows = await api("/attendance/kiosk");
+        if (active) {
+          setRecords(rows);
+          setRecordsError("");
+        }
+      } catch (error) {
+        if (active) setRecordsError(error.message);
+      }
+    };
+    const scheduleDailyRefresh = () => {
+      const now = new Date();
+      const nextDay = new Date(now);
+      nextDay.setHours(24, 0, 0, 0);
+      timer = setTimeout(() => {
+        void refreshRecords();
+        if (active) scheduleDailyRefresh();
+      }, nextDay.getTime() - now.getTime());
+    };
+
+    void refreshRecords();
+    scheduleDailyRefresh();
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
   }, []);
 
   useEffect(() => {
@@ -41,41 +73,53 @@ export default function AttendancePage({ data, notify, onBack }) {
     };
   }, []);
 
-  const processAttendance = (value, focusInput = true) => {
-    const id = value.trim().toLowerCase();
+  const processAttendance = async (value, focusInput = true) => {
+    const employeeNo = value.trim().toUpperCase();
+    if (!employeeNo || processingRef.current) return;
 
-    if (!id) return;
-
-    const employee = employees.find(
-      (item) => item.no.toLowerCase() === id
-    );
-
-    if (!employee) {
-      notify("Employee ID not found. Please try again.");
+    processingRef.current = true;
+    setSubmitting(true);
+    setFeedback(null);
+    try {
+      const result = await api("/attendance/kiosk", {
+        method: "POST",
+        body: { employeeNo },
+      });
+      setFeedback({ type: "success", result });
+      setRecords((current) => {
+        const found = current.some((row) => row.employeeNo === result.employeeNo);
+        const updated = current.map((row) => {
+          if (row.employeeNo !== result.employeeNo) return row;
+          return {
+            ...row,
+            [result.session.toLowerCase()]: {
+              timeIn: result.timeIn,
+              timeOut: result.timeOut,
+            },
+          };
+        });
+        if (found) return updated;
+        return [{
+          employeeNo: result.employeeNo,
+          employeeName: result.employeeName,
+          am: {},
+          pm: {},
+          [result.session.toLowerCase()]: { timeIn: result.timeIn, timeOut: result.timeOut },
+        }, ...updated];
+      });
+    } catch (error) {
+      setFeedback({ type: "error", message: error.message });
+    } finally {
       setEmployeeId("");
+      setSubmitting(false);
+      processingRef.current = false;
       if (focusInput) inputRef.current?.focus();
-      return;
     }
-
-    const record = attendanceRef.current[employee.id];
-
-    if (!record?.timeIn) {
-      clockIn(employee.id);
-      notify(`Time In recorded for ${fullName(employee)}.`);
-    } else if (!record.timeOut) {
-      clockOut(employee.id);
-      notify(`Time Out recorded for ${fullName(employee)}.`);
-    } else {
-      notify("Attendance already completed for today.");
-    }
-
-    setEmployeeId("");
-    if (focusInput) inputRef.current?.focus();
   };
 
   const submitAttendance = (e) => {
     e.preventDefault();
-    processAttendance(employeeId);
+    void processAttendance(employeeId);
   };
 
   const startScanner = async () => {
@@ -138,13 +182,8 @@ export default function AttendancePage({ data, notify, onBack }) {
           const scannedId = decodedText.trim().toLowerCase();
           if (scannedId === lastScannedIdRef.current) return;
 
-          processingRef.current = true;
           lastScannedIdRef.current = scannedId;
-          try {
-            processAttendance(decodedText, false);
-          } finally {
-            processingRef.current = false;
-          }
+          void processAttendance(decodedText, false);
         },
         () => {
           if (!lastScannedIdRef.current) return;
@@ -194,17 +233,11 @@ export default function AttendancePage({ data, notify, onBack }) {
     setScanning(false);
   };
 
-  const getStatus = (record) => {
-    if (!record?.timeIn) return "Not yet timed in";
-    if (!record.timeOut) return "Working";
-    return "Completed";
-  };
-
   return (
     <main
       className="min-h-screen w-full bg-cover bg-center bg-fixed p-3 md:p-6"
       style={{
-        backgroundImage: "url('/impig-attendance-background.png')",
+        backgroundImage: `url('${import.meta.env.BASE_URL}impig-attendance-background.png')`,
       }}
     >
       <div className="fixed inset-0 bg-[#003e30]/75" />
@@ -338,110 +371,95 @@ export default function AttendancePage({ data, notify, onBack }) {
                 ref={inputRef}
                 id="attendance-id"
                 value={employeeId}
-                onChange={(e) => setEmployeeId(e.target.value)}
+                onChange={(e) => {
+                  setEmployeeId(e.target.value);
+                  setFeedback(null);
+                }}
                 placeholder="Enter Employee ID (e.g. E-001)"
                 autoComplete="off"
                 className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-center text-base text-gray-800 outline-none transition focus:border-amber-500 focus:ring-2 focus:ring-amber-200"
               />
 
+              {feedback && (
+                <div
+                  role={feedback.type === "error" ? "alert" : "status"}
+                  className={`mt-3 rounded-lg p-3 text-sm ${
+                    feedback.type === "error"
+                      ? "bg-red-50 text-red-700"
+                      : "bg-green-50 text-green-800"
+                  }`}
+                >
+                  {feedback.type === "error"
+                    ? feedback.message
+                    : `${feedback.result.employeeName} (${feedback.result.employeeNo}) ${feedback.result.session} ${feedback.result.action} at ${feedback.result.action === "in" ? feedback.result.timeIn : feedback.result.timeOut}.`}
+                </div>
+              )}
+
               <button
                 type="submit"
-                className="mt-3 w-full rounded-lg bg-amber-500 px-4 py-3 font-bold text-gray-950 shadow-sm transition hover:bg-amber-400"
+                disabled={submitting || !employeeId.trim()}
+                className="mt-3 w-full rounded-lg bg-amber-500 px-4 py-3 font-bold text-gray-950 shadow-sm transition hover:bg-amber-400 disabled:cursor-wait disabled:opacity-60"
               >
-                Submit Attendance
+                {submitting ? "Recording..." : "Submit Attendance"}
               </button>
             </form>
           </section>
 
           <section className="rounded-2xl border border-white/60 bg-white p-5 shadow-[0_12px_35px_rgba(0,0,0,0.20)] md:p-7">
+            <div className="mb-5">
+              <p className="text-xs font-bold tracking-[0.2em] text-amber-600">
+                ATTENDANCE KIOSK
+              </p>
+              <h2 className="mt-1 text-2xl font-extrabold text-[#123d30]">
+                Today's Log
+              </h2>
+            </div>
 
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <p className="text-xs font-bold tracking-[0.2em] text-amber-600">
-                  DAILY RECORDS
-                </p>
-
-                <h2 className="mt-1 text-2xl font-extrabold text-[#123d30]">
-                  Today's Log
-                </h2>
-              </div>
-
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <p className="m-0 text-sm text-gray-500">
+                Employees who have timed in today
+              </p>
               <span className="rounded-full bg-green-100 px-3 py-1 text-xs font-bold text-green-800">
-                {employees.length} Employees
+                {records.length}
               </span>
             </div>
 
-            <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-md shadow-gray-300/60">
-              <table className="w-full min-w-[540px] border-separate border-spacing-0 text-left text-sm">
+            {recordsError && (
+              <p role="alert" className="mb-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">
+                Could not load today's attendance: {recordsError}
+              </p>
+            )}
 
-                <thead className="bg-gray-50">
-                  <tr className="text-xs uppercase tracking-wide text-gray-500">
-                    <th className="border-b border-gray-200 px-4 py-4">
-                      Employee
-                    </th>
-
-                    <th className="border-b border-gray-200 px-4 py-4">
-                      ID
-                    </th>
-
-                    <th className="border-b border-gray-200 px-4 py-4">
-                      Time In
-                    </th>
-
-                    <th className="border-b border-gray-200 px-4 py-4">
-                      Time Out
-                    </th>
-
-                    <th className="border-b border-gray-200 px-4 py-4">
-                      Status
-                    </th>
-                  </tr>
-                </thead>
-
-                <tbody>
-                  {employees.map((employee) => {
-                    const record = attendance[employee.id];
-                    const status = getStatus(record);
-
-                    return (
-                      <tr
-                        key={employee.id}
-                        className="transition hover:bg-amber-50/70"
-                      >
-                        <td className="border-b border-gray-100 px-4 py-4 font-semibold text-gray-800">
-                          {fullName(employee)}
-                        </td>
-
-                        <td className="border-b border-gray-100 px-4 py-4 text-gray-600">
-                          {employee.no}
-                        </td>
-
-                        <td className="border-b border-gray-100 px-4 py-4 text-gray-700">
-                          {record?.timeIn || "-"}
-                        </td>
-
-                        <td className="border-b border-gray-100 px-4 py-4 text-gray-700">
-                          {record?.timeOut || "-"}
-                        </td>
-
-                        <td className="border-b border-gray-100 px-4 py-4">
-                          <span
-                            className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold ${
-                              status === "Completed"
-                                ? "bg-green-100 text-green-800"
-                                : status === "Working"
-                                ? "bg-amber-100 text-amber-800"
-                                : "bg-gray-100 text-gray-600"
-                            }`}
-                          >
-                            {status}
-                          </span>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+            <div className="max-h-[440px] space-y-3 overflow-y-auto pr-1">
+              {records.map((employee) => (
+                <div
+                  key={employee.employeeNo}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-green-100 bg-green-50 p-4"
+                >
+                  <div className="min-w-0">
+                    <p className="m-0 truncate font-bold text-[#123d30]">
+                      {employee.employeeName}
+                    </p>
+                    <p className="mb-0 mt-1 text-sm text-gray-600">
+                      {employee.employeeNo} · AM: {employee.am?.timeIn ?? "-"} / {employee.am?.timeOut ?? "-"} · PM: {employee.pm?.timeIn ?? "-"} / {employee.pm?.timeOut ?? "-"}
+                    </p>
+                  </div>
+                  <span
+                    className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold ${
+                      employee.am?.timeIn && employee.am?.timeOut && employee.pm?.timeIn && employee.pm?.timeOut
+                        ? "bg-gray-100 text-gray-700"
+                        : "bg-amber-100 text-amber-800"
+                    }`}
+                  >
+                    {employee.am?.timeIn && employee.am?.timeOut && employee.pm?.timeIn && employee.pm?.timeOut ? "Completed" : "In progress"}
+                  </span>
+                </div>
+              ))}
+              {!records.length && !recordsError && (
+                <p className="m-0 rounded-xl bg-amber-50 p-5 text-sm text-amber-900">
+                  No attendance has been recorded today.
+                </p>
+              )}
             </div>
           </section>
         </div>

@@ -22,7 +22,7 @@ export default function Dashboard({ role, user, data, onDecide, onPage }) {
   const { products, requests, employees, attendance, transactions, sales } = data;
   const low = products.filter((p) => p.stock <= p.min).length;
   const out = products.filter((p) => p.stock <= 0).length;
-  const clocked = employees.filter((e) => attendance[e.id]?.timeIn).length;
+  const clocked = employees.filter((e) => attendance[e.id]?.am?.timeIn || attendance[e.id]?.pm?.timeIn).length;
   const weekExpenses = transactions
     .filter((t) => t.type === "Cash out" && withinLastDays(t.date, 7))
     .reduce((sum, t) => sum + t.amount, 0);
@@ -62,22 +62,38 @@ export default function Dashboard({ role, user, data, onDecide, onPage }) {
   if (role === "cashier")
     return (
       <>
-        <Kpis>
-          <KpiCard label="My sales today" value={peso(today.value)} />
-          <KpiCard label="My transactions today" value={today.count} />
-          <KpiCard label="Items low on stock" value={low} warn />
-        </Kpis>
-        <Cols>
-          <StockPanel title="Low-stock alerts" products={products} />
-          <Panel title="Start serving">
-            <p className="mt-0 mb-3 text-muted">
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
+          <div>
+            <section className="rounded-xl border border-[#dce9e2] bg-[#eaf4ef] p-6 sm:p-8">
+              <p className="m-0 mb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-green-700">
+                Your cashier workspace
+              </p>
+              <h2 className="m-0 mb-2 font-display text-2xl">Welcome back, {user.name}</h2>
+              <p className="m-0 text-sm text-muted">Ready for a productive day? Start a new sale and keep your customers moving.</p>
+            </section>
+            <div className="grid grid-cols-1 gap-3 min-[520px]:grid-cols-3">
+              <KpiCard label="My sales today" value={peso(today.value)} />
+              <KpiCard label="My transactions today" value={today.count} />
+              <KpiCard label="Low-stock items" value={low} warn />
+            </div>
+            <div className="mt-4">
+              <StockPanel title="Low-stock alerts" products={products} />
+            </div>
+          </div>
+          <div className="rounded-[10px] bg-[#123f47] p-5 text-white shadow-sm">
+            <h3 className="m-0 font-display text-xl">Start serving</h3>
+            <p className="mt-3 mb-5 text-sm leading-6 text-white/70">
               Ring up customers and the system deducts stock automatically.
             </p>
-            <Button variant="primary" onClick={() => onPage("pos")}>
+            <Button
+              variant="primary"
+              className="w-full bg-[#ffd56a] text-[#123f47] hover:bg-[#f4c84e]"
+              onClick={() => onPage("pos")}
+            >
               New sale
             </Button>
-          </Panel>
-        </Cols>
+          </div>
+        </div>
       </>
     );
   if (role === "inventory")

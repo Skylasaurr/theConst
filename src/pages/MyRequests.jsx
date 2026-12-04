@@ -1,28 +1,26 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Panel from "../components/Panel";
 import Button from "../components/Button";
 import NewRequestModal from "../components/NewRequestModal";
-import { demoRequestsFor } from "../data/requests";
-import { SHOW_DEMO_REQUESTS } from "../constants/sales";
 
 const STATUS = {
   pending: ["Pending", "text-warn"],
+  appeal_pending: ["Appeal Pending", "text-warn"],
   approved: ["Approved", "text-ok"],
   rejected: ["Rejected", "text-bad"],
 };
 
 const TABS = [
   ["pending", "Pending"],
+  ["appeal_pending", "Appeal Pending"],
   ["approved", "Approved"],
   ["rejected", "Rejected"],
   ["all", "All"],
 ];
 
 const SUBTITLE = {
-  inventory:
-    "Requests you sent to the owner. Stock count adjustments, restock requests and damaged or lost items appear here.",
-  cashier:
-    "Requests you sent to the owner. Count adjustments and voids appear here.",
+  inventory: "Requests you sent to the owner for inventory review.",
+  cashier: "Requests you sent to the owner for cashier assistance.",
 };
 
 const stamp = (d) => {
@@ -53,19 +51,26 @@ const field = "rounded border border-line bg-surface px-3 py-2 text-ink";
 export default function MyRequests({
   role = "cashier",
   requests = [],
+  products = [],
+  categories = [],
   user,
   onCreate,
+  onUpdate,
+  onAppeal,
   notify,
+  initialRequest,
+  onClearInitialRequest,
 }) {
   const [tab, setTab] = useState("all");
   const [query, setQuery] = useState("");
   const [formOpen, setFormOpen] = useState(false);
 
+  useEffect(() => {
+    if (initialRequest) setFormOpen(true);
+  }, [initialRequest]);
+
   const name = user?.name;
-  const mine = [
-    ...requests.filter((r) => name && r.by === name),
-    ...(SHOW_DEMO_REQUESTS ? demoRequestsFor(role, name) : []),
-  ].sort((a, b) => sentTime(b) - sentTime(a));
+  const mine = requests.filter((r) => name && r.by === name).sort((a, b) => sentTime(b) - sentTime(a));
 
   const count = (key) =>
     key === "all"
@@ -79,16 +84,34 @@ export default function MyRequests({
     return inTab && (!q || words.toLowerCase().includes(q));
   });
 
-  const send = (draft) => {
-    onCreate({
+  const send = async (draft) => {
+    const typeMap = {
+      "Request Restock": "restock",
+      "Add New Product": "product_add",
+      "Edit Product Information": "product_edit",
+      "Add New Category": "category_add",
+      "Edit Existing Category": "category_edit",
+      "Report Product or Pricing Issue": "cashier_issue",
+      "Report POS Problem": "cashier_issue",
+      "Request Transaction Assistance": "cashier_issue",
+      "Other Cashier Concern": "cashier_issue",
+      "Other Inventory Concern": "inventory_concern",
+    };
+    if (!(await onCreate({
       by: name,
       text: `${draft.type}: ${draft.details}`,
       reason: draft.reason,
-    });
+      type: typeMap[draft.type] ?? "general",
+      payload: ["cashier_issue", "inventory_concern"].includes(typeMap[draft.type])
+        ? { ...(draft.payload ?? {}), requestType: draft.type }
+        : draft.payload,
+    }))) return false;
     setFormOpen(false);
+    onClearInitialRequest?.();
     setTab("all");
     setQuery("");
     notify?.("Request sent to the owner");
+    return true;
   };
 
   return (
@@ -135,6 +158,7 @@ export default function MyRequests({
                 <th className={th}>Reason</th>
                 <th className={th}>Sent</th>
                 <th className={th}>Status</th>
+                <th className={th}>Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -156,13 +180,46 @@ export default function MyRequests({
                       >
                         {statusLabel}
                       </span>
+                      {statusKey(r) === "rejected" && r.appealReason && (
+                        <p className="m-0 mt-1 text-xs text-muted">Appeal: {r.appealReason}</p>
+                      )}
+                    </td>
+                    <td className={`${td} whitespace-nowrap`}>
+                      {statusKey(r) === "pending" && (
+                        <Button
+                          small
+                          onClick={async () => {
+                            const details = window.prompt("Edit request details", r.text);
+                            if (!details?.trim()) return;
+                            if (await onUpdate?.(r.id, { text: details.trim(), reason: r.reason })) {
+                              notify?.("Request updated");
+                            }
+                          }}
+                        >
+                          Edit
+                        </Button>
+                      )}
+                      {statusKey(r) === "rejected" && (
+                        <Button
+                          small
+                          onClick={async () => {
+                            const appeal = window.prompt("Explain why this request should be reconsidered");
+                            if (!appeal?.trim()) return;
+                            if (await onAppeal?.(r.id, appeal.trim())) {
+                              notify?.("Appeal sent to the owner");
+                            }
+                          }}
+                        >
+                          Appeal
+                        </Button>
+                      )}
                     </td>
                   </tr>
                 );
               })}
               {shown.length === 0 && (
                 <tr>
-                  <td colSpan={4} className="py-3.5 text-muted">
+                  <td colSpan={5} className="py-3.5 text-muted">
                     {mine.length === 0
                       ? "No requests yet."
                       : "No requests match your search."}
@@ -177,7 +234,13 @@ export default function MyRequests({
       <NewRequestModal
         open={formOpen}
         role={role}
-        onClose={() => setFormOpen(false)}
+        products={products}
+        categories={categories}
+        initialRequest={initialRequest}
+        onClose={() => {
+          setFormOpen(false);
+          onClearInitialRequest?.();
+        }}
         onSubmit={send}
       />
     </>

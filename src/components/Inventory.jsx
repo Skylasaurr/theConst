@@ -13,7 +13,7 @@ import Icon from "./Icon";
 import { stockStatus } from "./StockBadge";
 import { peso } from "../lib/format";
 
-export default function Inventory({ data, notify, readOnly = false, canDelete = true }) {
+export default function Inventory({ data, notify, readOnly = false, canDelete = true, role = "owner", onSendRequest }) {
   const { products, categories } = data;
   const [category, setCategory] = useState("all");
   const [dialog, setDialog] = useState(null);
@@ -68,24 +68,45 @@ export default function Inventory({ data, notify, readOnly = false, canDelete = 
   const shown =
     category === "all" ? products : products.filter((p) => p.cat === category);
 
-  const saveProduct = (values) => {
+  const saveProduct = async (values) => {
+    if (role === "inventory") {
+      const categoryId = categories.find((category) => category.name === values.cat)?.id;
+      const request = dialog.product
+        ? {
+            type: "product_edit",
+            text: `Edit Product Information: ${dialog.product.name}`,
+            payload: {
+              productId: dialog.product.id,
+              changes: { name: values.name, categoryId, unit: values.unit, price: values.price, min: values.min },
+            },
+          }
+        : {
+            type: "product_add",
+            text: `Add New Product: ${values.name}`,
+            payload: { name: values.name, categoryId, unit: values.unit, price: values.price, stock: values.stock, min: values.min },
+          };
+      if (!(await data.submitRequest({ ...request, reason: "Submitted for Admin approval" }))) return;
+      notify("Product request sent to Admin for approval");
+      close();
+      return;
+    }
     if (dialog.product) {
-      data.updateProduct(dialog.product.id, values);
+      if (!(await data.updateProduct(dialog.product.id, values))) return;
       notify(`Saved changes to ${values.name}`);
     } else {
-      data.addProduct(values);
+      if (!(await data.addProduct(values))) return;
       notify(`${values.name} added to inventory`);
     }
     close();
   };
-  const addStock = (product, qty) => {
-    data.addStock(product.id, qty);
+  const addStock = async (product, qty) => {
+    if (!(await data.addStock(product.id, qty))) return;
     notify(`Added ${qty} ${product.unit} to ${product.name}`);
     close();
   };
-  const removeProduct = () => {
+  const removeProduct = async () => {
     if (!canDelete) return;
-    data.deleteProduct(dialog.product.id);
+    if (!(await data.deleteProduct(dialog.product.id))) return;
     notify(`${dialog.product.name} deleted`);
     close();
   };
@@ -106,15 +127,34 @@ export default function Inventory({ data, notify, readOnly = false, canDelete = 
     );
     close();
   };
-  const renameCategory = (id, name) => {
+  const renameCategory = async (id, name) => {
     const old = categories.find((c) => c.id === id)?.name;
-    const ok = data.renameCategory(id, name);
-    if (ok && category === old) setCategory(name.trim());
+    const ok = role === "inventory"
+      ? await data.submitRequest({
+          type: "category_edit",
+          text: `Edit Existing Category: ${old} → ${name.trim()}`,
+          reason: "Submitted for Admin approval",
+          payload: { categoryId: id, name: name.trim() },
+        })
+      : await data.renameCategory(id, name);
+    if(ok&&role==="inventory") notify("Category change request sent to Admin for approval");
+    if (ok && role !== "inventory" && category === old) setCategory(name.trim());
     return ok;
   };
-  const removeCategory = (c) => {
+  const addCategory = async (name) => {
+    if (role !== "inventory") return data.addCategory(name);
+    const result = await data.submitRequest({
+      type: "category_add",
+      text: `Add New Category: ${name.trim()}`,
+      reason: "Submitted for Admin approval",
+      payload: { name: name.trim() },
+    });
+    if (result) notify("Category request sent to Admin for approval");
+    return result;
+  };
+  const removeCategory = async (c) => {
     if (!canDelete) return;
-    if (data.deleteCategory(c.id)) {
+    if (await data.deleteCategory(c.id)) {
       if (category === c.name) setCategory("all");
       notify(`Category "${c.name}" deleted`);
     }
@@ -123,7 +163,7 @@ export default function Inventory({ data, notify, readOnly = false, canDelete = 
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col flex-wrap gap-2.5 sm:flex-row">
-        {!readOnly && (
+        {!readOnly && role === "owner" && (
           <Button onClick={() => setDialog({ type: "import" })}>
             <Icon name="upload" /> Import CSV
           </Button>
@@ -169,6 +209,10 @@ export default function Inventory({ data, notify, readOnly = false, canDelete = 
         onClose={close}
         onEdit={(product) => setDialog({ type: "form", product })}
         onAddStock={(product) => setDialog({ type: "stock", product })}
+        onSendRequest={(product) => {
+          close();
+          onSendRequest?.(product);
+        }}
       />
       <ProductFormModal
         open={dialog?.type === "form"}
@@ -189,7 +233,7 @@ export default function Inventory({ data, notify, readOnly = false, canDelete = 
         open={dialog?.type === "categories"}
         categories={categories}
         products={products}
-        onAdd={data.addCategory}
+        onAdd={addCategory}
         onRename={renameCategory}
         onDelete={removeCategory}
         canDelete={canDelete}

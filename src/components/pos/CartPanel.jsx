@@ -27,6 +27,8 @@ export default function CartPanel({
     products,
     method: cart.method,
     received: cart.received,
+    paymentReference: cart.paymentReference,
+    otherPaymentName: cart.otherPaymentName,
   });
   const received = Number(cart.received);
   const change =
@@ -127,10 +129,49 @@ export default function CartPanel({
               </p>
             )}
           </div>
+        ) : cart.method === "GCash" ? (
+          <div>
+            <label htmlFor="gcash-reference" className="mb-1.5 block text-sm font-semibold">
+              GCash reference number <span className="text-bad">*</span>
+            </label>
+            <input
+              id="gcash-reference"
+              value={cart.paymentReference}
+              onChange={(e) => cart.setPaymentReference(e.target.value)}
+              placeholder="Enter GCash reference number"
+              className={inputClass}
+              required
+            />
+          </div>
         ) : (
-          <p className="m-0 text-sm text-muted">
-            GCash payments are recorded for the exact total of {peso(cart.total)}.
-          </p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label htmlFor="epayment-name" className="mb-1.5 block text-sm font-semibold">
+                Payment method <span className="text-bad">*</span>
+              </label>
+              <input
+                id="epayment-name"
+                value={cart.otherPaymentName}
+                onChange={(e) => cart.setOtherPaymentName(e.target.value)}
+                placeholder="e.g. Maya"
+                className={inputClass}
+                required
+              />
+            </div>
+            <div>
+              <label htmlFor="epayment-reference" className="mb-1.5 block text-sm font-semibold">
+                Reference number <span className="text-bad">*</span>
+              </label>
+              <input
+                id="epayment-reference"
+                value={cart.paymentReference}
+                onChange={(e) => cart.setPaymentReference(e.target.value)}
+                placeholder="Enter reference number"
+                className={inputClass}
+                required
+              />
+            </div>
+          </div>
         )}
 
         {error && (

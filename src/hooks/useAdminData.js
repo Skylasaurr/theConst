@@ -1,201 +1,358 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import * as products from '../services/productService'
-import * as categories from '../services/categoryService'
-import * as transactions from '../services/transactionService'
-import * as employees from '../services/employeeService'
-import * as attendance from '../services/attendanceService'
-import * as requests from '../services/requestService'
-import * as sales from '../services/salesService'
-import { isoDate } from '../utils/format'
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { api } from "../services/apiClient";
 
-export default function useAdminData() {
-  const [productRows, setProducts] = useState(products.getProducts)
-  const [categoryRows, setCategories] = useState(categories.getCategories)
-  const [transactionRows, setTransactions] = useState(transactions.getTransactions)
-  const [employeeRows, setEmployees] = useState(employees.getEmployees)
-  const [attendanceRows, setAttendance] = useState(() =>
-    attendance.loadAttendance(employees.getEmployees()),
-  )
-  const [requestRows, setRequests] = useState(requests.getRequests)
-  const [saleRows, setSales] = useState(sales.getSales)
+const empty = {
+  products: [],
+  categories: [],
+  dayCategories: [],
+  dayClassifications: [],
+  transactions: [],
+  employees: [],
+  attendance: {},
+  requests: [],
+  sales: [],
+};
+export default function useAdminData(enabled = false) {
+  const [rows, setRows] = useState(empty);
+  const [loading, setLoading] = useState(enabled);
+  const [loadError, setLoadError] = useState("");
+  const [actionError, setActionError] = useState("");
 
-  const lastDateRef = useRef(isoDate())
+  const refresh = useCallback(async (silent = false) => {
+    if (!enabled) return;
+    if (!silent) setLoading(true);
+    setLoadError("");
+    setActionError("");
+    try {
+      setRows(await api("/bootstrap"));
+    } catch (error) {
+      setLoadError(error.message);
+    } finally {
+      if (!silent) setLoading(false);
+    }
+  }, [enabled]);
 
   useEffect(() => {
-    attendance.saveAttendance(attendanceRows)
-  }, [attendanceRows])
+    setRows(empty);
+    if (enabled) refresh();
+  }, [enabled, refresh]);
 
-  useEffect(() => {
-    const checkNewDay = setInterval(() => {
-      const today = isoDate()
-      if (lastDateRef.current !== today) {
-        lastDateRef.current = today
-        setAttendance(attendance.emptyAttendance(employeeRows))
-      }
-    }, 30000)
-    return () => clearInterval(checkNewDay)
-  }, [employeeRows])
+  const perform = useCallback(async (action) => {
+    setActionError("");
+    try {
+      const result = await action();
+      return result;
+    } catch (error) {
+      setActionError(error.message);
+      return null;
+    }
+  }, []);
+  const reload = async () => {
+    await refresh(true);
+  };
 
-  const countedSales = useMemo(() => sales.countedSales(saleRows), [saleRows])
-
-  const addProduct = (input) => {
-    const product = products.buildProduct(productRows, input)
-    setProducts((rows) => [product, ...rows])
-    return product
-  }
-
+  const addProduct = (input) =>
+    perform(async () => {
+      const category = rows.categories.find((c) => c.name === input.cat);
+      if (!category) throw new Error("Choose an existing category.");
+      const item = await api("/products", {
+        method: "POST",
+        body: { ...input, categoryId: category.id },
+      });
+      setRows((current) => ({
+        ...current,
+        products: [item, ...current.products],
+      }));
+      return item;
+    });
   const updateProduct = (id, patch) =>
-    setProducts((rows) => products.updateProduct(rows, id, patch))
+    perform(async () => {
+      const item = await api(`/products/${id}`, {
+        method: "PATCH",
+        body: patch,
+      });
+      setRows((current) => ({
+        ...current,
+        products: current.products.map((p) => (p.id === id ? item : p)),
+      }));
+      return item;
+    });
+  const deleteProduct = (id) =>
+    perform(async () => {
+      await api(`/products/${id}`, { method: "DELETE" });
+      setRows((current) => ({
+        ...current,
+        products: current.products.filter((p) => p.id !== id),
+      }));
+      return true;
+    });
+  const addStock = (id, qty) =>
+    perform(async () => {
+      await api(`/products/${id}/stock`, { method: "POST", body: { qty } });
+      setRows((current) => ({
+        ...current,
+        products: current.products.map((p) =>
+          p.id === id ? { ...p, stock: p.stock + Number(qty) } : p,
+        ),
+      }));
+      return true;
+    });
+  const importProducts = async () => {
+    await refresh(true);
+  };
 
-  const deleteProduct = (id) => setProducts((rows) => products.removeProduct(rows, id))
-
-  const addStock = (id, qty) => setProducts((rows) => products.addStock(rows, id, qty))
-
-  const importProducts = (list) => {
-    setProducts((rows) => [...products.buildProducts(rows, list).reverse(), ...rows])
-    return list.length
-  }
-
-  const addCategory = (name) => {
-    const next = categories.addCategory(categoryRows, name)
-    if (!next) return false
-    setCategories(next)
-    return true
-  }
-
-  const renameCategory = (id, name) => {
-    const next = categories.renameCategory(categoryRows, id, name)
-    if (!next) return false
-    const previous = categoryRows.find((c) => c.id === id).name
-    setCategories(next)
-    setProducts((rows) =>
-      rows.map((p) => (p.cat === previous ? { ...p, cat: name.trim() } : p)),
-    )
-    return true
-  }
-
-  const deleteCategory = (id) => {
-    const next = categories.removeCategory(categoryRows, productRows, id)
-    if (!next) return false
-    setCategories(next)
-    return true
-  }
+  const addCategory = (name) =>
+    perform(async () => {
+      const category = await api("/categories", {
+        method: "POST",
+        body: { name },
+      });
+      setRows((current) => ({
+        ...current,
+        categories: [...current.categories, category],
+      }));
+      return true;
+    });
+  const renameCategory = (id, name) =>
+    perform(async () => {
+      const category = await api(`/categories/${id}`, {
+        method: "PATCH",
+        body: { name },
+      });
+      setRows((current) => ({
+        ...current,
+        categories: current.categories.map((c) => (c.id === id ? category : c)),
+        products: current.products.map((p) =>
+          p.cat === rows.categories.find((c) => c.id === id)?.name
+            ? { ...p, cat: category.name }
+            : p,
+        ),
+      }));
+      return true;
+    });
+  const deleteCategory = (id) =>
+    perform(async () => {
+      await api(`/categories/${id}`, { method: "DELETE" });
+      setRows((current) => ({
+        ...current,
+        categories: current.categories.filter((c) => c.id !== id),
+      }));
+      return true;
+    });
 
   const addTransaction = (input) =>
-    setTransactions((rows) => transactions.addTransaction(rows, input))
-
+    perform(async () => {
+      const result = await api("/cash-flow", { method: "POST", body: input });
+      setRows((current) => ({
+        ...current,
+        transactions: [result, ...current.transactions],
+      }));
+      return result;
+    });
   const updateTransaction = (id, patch) =>
-    setTransactions((rows) => transactions.updateTransaction(rows, id, patch))
-
+    perform(async () => {
+      await api(`/cash-flow/${id}`, { method: "PATCH", body: patch });
+      setRows((current) => ({
+        ...current,
+        transactions: current.transactions.map((r) =>
+          r.id === id ? { ...r, ...patch } : r,
+        ),
+      }));
+      return true;
+    });
   const deleteTransaction = (id) =>
-    setTransactions((rows) => transactions.removeTransaction(rows, id))
+    perform(async () => {
+      await api(`/cash-flow/${id}`, { method: "DELETE" });
+      setRows((current) => ({
+        ...current,
+        transactions: current.transactions.filter((r) => r.id !== id),
+      }));
+      return true;
+    });
+  const submitTransactionRequest = (transaction) =>
+    submitRequest({
+      by: "",
+      text: `${transaction.type} transaction: ${transaction.category} (${transaction.date})`,
+      reason: "Submitted for admin review",
+      type: "transaction",
+      payload: transaction,
+    });
 
-  const submitTransactionRequest = (transaction, by) =>
-    setRequests((rows) => requests.addTransactionRequest(rows, transaction, by))
-
-  const addEmployee = (input) => {
-    const identity = employees.buildEmployeeIdentity(employeeRows)
-    setEmployees((rows) => [...rows, { ...input, ...identity }])
-    setAttendance((a) => ({ ...a, [identity.id]: { timeIn: null, timeOut: null } }))
-    return identity
-  }
-
+  const addEmployee = (input) =>
+    perform(async () => {
+      const employee = await api("/employees", { method: "POST", body: input });
+      setRows((current) => ({
+        ...current,
+        employees: [...current.employees, employee],
+      }));
+      return employee;
+    });
   const updateEmployee = (id, patch) =>
-    setEmployees((rows) => employees.updateEmployee(rows, id, patch))
+    perform(async () => {
+      const employee = await api(`/employees/${id}`, {
+        method: "PATCH",
+        body: patch,
+      });
+      setRows((current) => ({
+        ...current,
+        employees: current.employees.map((e) => (e.id === id ? employee : e)),
+      }));
+      return employee;
+    });
+  const deleteEmployee = (id) =>
+    perform(async () => {
+      await api(`/employees/${id}`, { method: "DELETE" });
+      setRows((current) => ({
+        ...current,
+        employees: current.employees.filter((e) => e.id !== id),
+      }));
+      return true;
+    });
+  const recordAttendance = (id, session, action) =>
+    perform(async () => {
+      const record = await api(`/attendance/${id}`, {
+        method: "POST",
+        body: { action, session },
+      });
+      setRows((current) => ({
+        ...current,
+        attendance: {
+          ...current.attendance,
+          [id]: {
+            ...(current.attendance[id] ?? {}),
+            [session.toLowerCase()]: { timeIn: record.timeIn, timeOut: record.timeOut },
+          },
+        },
+      }));
+      return record;
+    });
+  const clockIn = (id, session = "AM") => recordAttendance(id, session, "in");
+  const clockOut = (id, session = "AM") => recordAttendance(id, session, "out");
+  const correctAttendance = (employeeId, session, record) =>
+    perform(async () => {
+      await api(`/attendance/${encodeURIComponent(employeeId)}/${session}`, {
+        method: "PATCH",
+        body: record,
+      });
+      await refresh(true);
+      return true;
+    });
+  const submitRequest = (input) =>
+    perform(async () => {
+      const request = await api("/requests", { method: "POST", body: input });
+      setRows((current) => ({
+        ...current,
+        requests: [request, ...current.requests],
+      }));
+      return request;
+    });
+  const decideRequest = (id, status, reason) =>
+    perform(async () => {
+      await api(`/requests/${id}/decision`, { method: "POST", body: { status, reason } });
+      await reload();
+      return true;
+    });
+  const updateRequest = (id, patch) =>
+    perform(async () => {
+      await api(`/requests/${id}`, { method: "PATCH", body: patch });
+      await reload();
+      return true;
+    });
+  const appealRequest = (id, appeal) =>
+    perform(async () => {
+      await api(`/requests/${id}/appeal`, { method: "POST", body: { appeal } });
+      await reload();
+      return true;
+    });
+  const getAttendanceHistory = (employeeId, from, to) =>
+    perform(() => api(`/attendance/history?employeeId=${encodeURIComponent(employeeId)}&from=${from}&to=${to}`));
+  const setDayClassification = (date, categoryId) =>
+    perform(async () => {
+      const classification = await api("/calendar-classifications", {
+        method: "POST",
+        body: { date, categoryId },
+      });
+      setRows((current) => ({
+        ...current,
+        dayClassifications: [
+          ...current.dayClassifications.filter((item) => item.date !== date),
+          classification,
+        ],
+      }));
+      return classification;
+    });
+  const completeSale = ({ items, method, received, paymentReference, otherPaymentName }) =>
+    perform(async () => {
+      const sale = await api("/sales", {
+        method: "POST",
+        body: { items, method, received, paymentReference, otherPaymentName },
+      });
+      await reload();
+      return { ok: true, sale };
+    });
+  const updateSalePayment = (saleId, reference, otherPaymentName) =>
+    perform(async () => {
+      await api(`/sales/${encodeURIComponent(saleId)}/payment-reference`, {
+        method: "PATCH",
+        body: { reference, otherPaymentName },
+      });
+      await reload();
+      return true;
+    });
+  const requestVoid = (sale, _by, reason) =>
+    submitRequest({
+      text: `Void sale: Receipt ${sale.id}`,
+      reason,
+      type: "void",
+      payload: { saleId: sale.id },
+    });
 
-  const deleteEmployee = (id) => {
-    setEmployees((rows) => employees.removeEmployee(rows, id))
-    setAttendance((a) => {
-      const { [id]: _removed, ...rest } = a
-      return rest
-    })
-  }
-
-  const clockIn = (id) =>
-    setAttendance((a) => ({ ...a, [id]: { timeIn: attendance.timeLabel(), timeOut: null } }))
-
-  const clockOut = (id) =>
-    setAttendance((a) => ({ ...a, [id]: { ...a[id], timeOut: attendance.timeLabel() } }))
-
-  const submitRequest = (input) => setRequests((rows) => requests.addRequest(rows, input))
-
-  const completeSale = ({ items, method, received, cashier }) => {
-    const result = sales.checkout({
-      products: productRows,
-      sales: saleRows,
-      items,
-      method,
-      received,
-      cashier,
-    })
-    if (!result.ok) return result
-    setProducts((rows) => products.deductStock(rows, result.sale.items))
-    setSales((rows) => [result.sale, ...rows])
-    setTransactions((rows) =>
-      transactions.addTransaction(rows, transactions.transactionFromSale(result.sale)),
-    )
-    return result
-  }
-
-  const requestVoid = (sale, by, reason) =>
-    setRequests((rows) =>
-      requests.addRequest(rows, {
-        by,
-        text: `Void sale: Receipt ${sale.id}`,
-        reason,
-        type: 'void',
-        payload: { saleId: sale.id },
-      }),
-    )
-
-  const applyApproval = (req) => {
-    if (req.type === 'stock') {
-      updateProduct(req.payload.productId, { stock: req.payload.stock })
-    }
-
-    if (req.type === 'dtr') {
-      const { employeeId, timeIn, timeOut } = req.payload
-      setAttendance((a) => ({ ...a, [employeeId]: { timeIn, timeOut } }))
-    }
-
-    if (req.type === 'transaction') addTransaction(req.payload)
-
-    if (req.type === 'void') {
-      const sale = saleRows.find((s) => s.id === req.payload.saleId)
-      if (sale && sales.isCounted(sale)) {
-        setSales((rows) => sales.voidSale(rows, sale.id))
-        setProducts((rows) => products.restoreStock(rows, sale.items))
-        setTransactions((rows) => transactions.removeSaleTransactions(rows, sale.id))
-      }
-    }
-  }
-
-  const decideRequest = (id, status) => {
-    const req = requestRows.find((r) => r.id === id)
-    if (!req || req.status !== 'pending') return
-    if (status === 'approved') applyApproval(req)
-    setRequests((rows) => requests.decideRequest(rows, id, status))
-  }
-
-  const resetAll = () => {
-    setProducts(products.getProducts())
-    setCategories(categories.getCategories())
-    setTransactions(transactions.getTransactions())
-    setEmployees(employees.getEmployees())
-    setAttendance(attendance.defaultAttendance())
-    setRequests(requests.getRequests())
-    setSales(sales.getSales())
-  }
-
+  const sales = useMemo(
+    () => rows.sales.filter((sale) => sale.status !== "voided"),
+    [rows.sales],
+  );
   return {
-    products: productRows, addProduct, updateProduct, deleteProduct, addStock, importProducts,
-    categories: categoryRows, addCategory, renameCategory, deleteCategory,
-    transactions: transactionRows, addTransaction, updateTransaction, deleteTransaction,
+    ...rows,
+    products: rows.products,
+    categories: rows.categories,
+    transactions: rows.transactions,
+    employees: rows.employees,
+    attendance: rows.attendance,
+    requests: rows.requests,
+    sales,
+    salesLog: rows.sales,
+    loading,
+    loadError,
+    actionError,
+    clearActionError: () => setActionError(""),
+    refresh,
+    addProduct,
+    updateProduct,
+    deleteProduct,
+    addStock,
+    importProducts,
+    addCategory,
+    renameCategory,
+    deleteCategory,
+    addTransaction,
+    updateTransaction,
+    deleteTransaction,
     submitTransactionRequest,
-    employees: employeeRows, addEmployee, updateEmployee, deleteEmployee,
-    attendance: attendanceRows, clockIn, clockOut,
-    requests: requestRows, decideRequest, submitRequest,
-    sales: countedSales, salesLog: saleRows, completeSale, requestVoid,
-    resetAll,
-  }
+    addEmployee,
+    updateEmployee,
+    deleteEmployee,
+    clockIn,
+    clockOut,
+    correctAttendance,
+    getAttendanceHistory,
+    setDayClassification,
+    submitRequest,
+    decideRequest,
+    updateRequest,
+    appealRequest,
+    completeSale,
+    updateSalePayment,
+    requestVoid,
+    resetAll: () => setActionError(""),
+  };
 }

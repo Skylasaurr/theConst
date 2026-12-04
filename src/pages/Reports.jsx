@@ -2,7 +2,6 @@ import { useState } from "react";
 import Panel from "../components/Panel";
 import Button from "../components/Button";
 import Icon from "../components/Icon";
-import ConfirmDialog from "../components/ConfirmDialog";
 import KpiCard from "../components/KpiCard";
 import { peso, kpeso, daysAgo, withinLastDays } from "../utils/format";
 import { toCsv, downloadFile } from "../utils/csv";
@@ -28,7 +27,6 @@ const Bars = ({ rows, color }) => {
 export default function Reports({ data, notify }) {
   const { transactions, sales: allSales } = data;
   const [range, setRange] = useState("7");
-  const [confirmReset, setConfirmReset] = useState(false);
   const days = Number(range);
 
   const sales = allSales.filter((s) => withinLastDays(s.date, days));
@@ -78,7 +76,6 @@ export default function Reports({ data, notify }) {
         <div className="ml-auto flex flex-wrap gap-2">
           <Button onClick={exportCsv} disabled={sales.length === 0}><Icon name="download" /> Export sales CSV</Button>
           <Button onClick={() => window.print()}><Icon name="printer" /> Print</Button>
-          <Button onClick={() => setConfirmReset(true)}><Icon name="rotate" /> Reset demo data</Button>
         </div>
       </div>
 
@@ -126,14 +123,6 @@ export default function Reports({ data, notify }) {
         </Panel>
       </div>
 
-      <ConfirmDialog
-        open={confirmReset}
-        title="Reset demo data?"
-        message="Inventory, employees, expenses and requests go back to the original sample records."
-        confirmLabel="Yes, reset"
-        onConfirm={() => { data.resetAll(); setConfirmReset(false); notify("Demo data reset"); }}
-        onClose={() => setConfirmReset(false)}
-      />
     </div>
   );
 }

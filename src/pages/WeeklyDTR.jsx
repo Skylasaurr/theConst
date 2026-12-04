@@ -3,7 +3,6 @@ import Panel from "../components/Panel";
 import Button from "../components/Button";
 import Calendar from "../components/Calendar";
 import useLoading from "../hooks/useLoading";
-import { users } from "../data/accounts";
 
 const fromISO = (s) => new Date(s + "T00:00:00");
 const addDays = (d, n) => {
@@ -16,19 +15,6 @@ const fmt = (d, opts = LONG) => d.toLocaleDateString("en-PH", opts);
 
 const WORK_DAYS = 5;
 
-function getWeekRows(start) {
-  return Array.from({ length: WORK_DAYS }, (_, i) => {
-    const d = addDays(start, i);
-    return {
-      day: fmt(d, { weekday: "long" }),
-      date: fmt(d, { month: "short", day: "numeric", year: "numeric" }),
-      timeIn: "8:00 AM",
-      timeOut: "5:00 PM",
-      hours: 8,
-    };
-  });
-}
-
 const PAGE_CSS = `
 @media print {
   html, body { background: #fff !important; }
@@ -38,6 +24,7 @@ const PAGE_CSS = `
     position: absolute; left: 0; top: 0; width: 100%;
     -webkit-print-color-adjust: exact; print-color-adjust: exact;
   }
+  .no-print { display: none !important; }
 }
 `;
 
@@ -46,28 +33,71 @@ const label = "block text-sm font-semibold";
 const hint = "m-0 mt-1 text-[13px] text-muted";
 const off = "disabled:cursor-not-allowed disabled:opacity-50";
 
-export default function WeeklyDtr({ employee, onBack }) {
+export default function WeeklyDtr({ employee, employees = [], data, onBack }) {
   const [employeeId, setEmployeeId] = useState(employee?.id ?? "");
   const [weekStart, setWeekStart] = useState("");
   const [calOpen, setCalOpen] = useState(false);
   const { run, modal } = useLoading();
   const [report, setReport] = useState(null);
 
-  const person = users.find((u) => u.id === employeeId);
+  const person = employees.find((u) => u.id === employeeId);
   const start = weekStart ? fromISO(weekStart) : null;
   const end = start ? addDays(start, 6) : null;
   const canGenerate = Boolean(person && start);
 
   const generate = () =>
-    run("Generating weekly DTR...", () => {
-      const rows = getWeekRows(start);
-      setReport({
-        person,
-        start,
-        end,
-        rows,
-        total: rows.reduce((sum, r) => sum + r.hours, 0),
-      });
+    run("Generating weekly DTR...", async () => {
+      try {
+        const from = weekStart;
+        const to = `${addDays(start, WORK_DAYS - 1).getFullYear()}-${String(addDays(start, WORK_DAYS - 1).getMonth() + 1).padStart(2, "0")}-${String(addDays(start, WORK_DAYS - 1).getDate()).padStart(2, "0")}`;
+        const records = await data.getAttendanceHistory(employeeId, from, to);
+        if (!records) return;
+        const byDate = Object.fromEntries(records.map((record) => [record.date, record]));
+        const rows = Array.from({ length: WORK_DAYS }, (_, i) => {
+          const d = addDays(start, i);
+          const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+          const record = byDate[iso];
+          const amIn = record?.am?.timeIn ?? "";
+          const amOut = record?.am?.timeOut ?? "";
+          const pmIn = record?.pm?.timeIn ?? "";
+          const pmOut = record?.pm?.timeOut ?? "";
+          const parseMinutes = (time) => {
+            const m = /^(\d+):(\d+)\s*(AM|PM)$/i.exec(time);
+            if (!m) return null;
+            return (Number(m[1]) % 12 + (m[3].toUpperCase() === "PM" ? 12 : 0)) * 60 + Number(m[2]);
+          };
+          const intervalHours = (timeIn, timeOut) => {
+            const startMinute = parseMinutes(timeIn), endMinute = parseMinutes(timeOut);
+            return startMinute !== null && endMinute !== null
+              ? Math.max(0, Math.round(((endMinute - startMinute) / 60) * 100) / 100)
+              : 0;
+          };
+          const amHours = intervalHours(amIn, amOut);
+          const pmHours = intervalHours(pmIn, pmOut);
+          const classification=data.dayClassifications.find((item)=>item.date===iso);
+          return {
+            iso,
+            day: fmt(d, { weekday: "long" }),
+            date: fmt(d, { month: "short", day: "numeric", year: "numeric" }),
+            amIn, amOut, pmIn, pmOut,
+            categoryId: classification?.categoryId ?? data.dayCategories.find((category)=>category.name==="Regular Day")?.id,
+            category: classification?.category ?? "Regular Day",
+            hours: amHours + pmHours,
+          };
+        });
+
+  const classifyDay=async(iso,categoryId)=>{
+        const saved=await data.setDayClassification(iso,categoryId);
+        if(!saved) return;
+        setReport((current)=>current?{
+          ...current,
+          rows:current.rows.map((row)=>row.iso===iso?{...row,categoryId:saved.categoryId,category:saved.category}:row),
+        }:current);
+  };
+        setReport({ person, start, end, rows, total: rows.reduce((sum, r) => sum + r.hours, 0) });
+      } catch {
+        return;
+      }
     });
 
   const print = () => run("Preparing to print...", () => window.print());
@@ -92,7 +122,7 @@ export default function WeeklyDtr({ employee, onBack }) {
             className={`${field} bg-surface`}
           >
             <option value="">Select an employee</option>
-            {users.map((u) => (
+            {employees.map((u) => (
               <option key={u.id} value={u.id}>
                 {u.name}
               </option>
@@ -187,7 +217,7 @@ export default function WeeklyDtr({ employee, onBack }) {
             </div>
           </div>
           <div className="overflow-x-auto">
-            <DtrPaper report={report} />
+            <DtrPaper report={report} dayCategories={data.dayCategories} onClassify={classifyDay} />
           </div>
         </Panel>
       </div>
@@ -198,7 +228,7 @@ export default function WeeklyDtr({ employee, onBack }) {
   );
 }
 
-function DtrPaper({ report }) {
+function DtrPaper({ report, dayCategories = [], onClassify }) {
   const { person, start, end, rows, total } = report ?? {};
   const tableRows = rows ?? Array.from({ length: WORK_DAYS }, () => null);
   const border = "border border-[#1B2328]";
@@ -228,8 +258,8 @@ function DtrPaper({ report }) {
       <table className="mt-3 w-full border-collapse text-center text-xs">
         <thead>
           <tr className="bg-[#D9D9D9] text-[10px] uppercase">
-            {["Day", "Date", "Time in", "Time out", "Total hours"].map((h) => (
-              <th key={h} className={`${border} py-1`}>
+            {["Day", "Date", "Day category", "AM In", "AM Out", "PM In", "PM Out", "Regular hours", "Edit"].map((h) => (
+              <th key={h} className={`${border} py-1 ${h === "Edit" ? "no-print" : ""}`}>
                 {h}
               </th>
             ))}
@@ -240,9 +270,22 @@ function DtrPaper({ report }) {
             <tr key={i} className="h-9 bg-[#EFE6E4]">
               <td className={border}>{r?.day}</td>
               <td className={border}>{r?.date}</td>
-              <td className={border}>{r?.timeIn}</td>
-              <td className={border}>{r?.timeOut}</td>
+              <td className={border}>{r?.category ?? "Regular Day"}</td>
+              <td className={border}>{r?.amIn}</td>
+              <td className={border}>{r?.amOut}</td>
+              <td className={border}>{r?.pmIn}</td>
+              <td className={border}>{r?.pmOut}</td>
               <td className={border}>{r?.hours}</td>
+              <td className={`${border} no-print`}>
+                {r?.iso && <select
+                  aria-label={`Day classification for ${r.date}`}
+                  value={r.categoryId ?? ""}
+                  className="max-w-36"
+                  onChange={(e)=>onClassify(r.iso,e.target.value)}
+                >
+                  {dayCategories.map((category)=><option key={category.id} value={category.id}>{category.name}</option>)}
+                </select>}
+              </td>
             </tr>
           ))}
         </tbody>

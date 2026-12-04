@@ -11,16 +11,16 @@ function Manager({ categories, products, onAdd, onRename, onDelete, canDelete = 
 
   const count = (c) => products.filter((p) => p.cat === c.name).length;
 
-  const add = (e) => {
+  const add = async (e) => {
     e.preventDefault();
     if (!name.trim()) return setError("Enter a category name.");
-    if (!onAdd(name)) return setError("That category already exists.");
+    if (!(await onAdd(name))) return setError("Could not add that category. Check the API error above.");
     setName("");
     setError("");
   };
-  const save = () => {
+  const save = async () => {
     if (!editing.draft.trim()) return setError("Enter a category name.");
-    if (!onRename(editing.id, editing.draft)) return setError("That category already exists.");
+    if (!(await onRename(editing.id, editing.draft))) return setError("Could not rename that category. Check the API error above.");
     setEditing(null);
     setError("");
   };

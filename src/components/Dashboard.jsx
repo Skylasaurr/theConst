@@ -5,7 +5,7 @@ import SalesChart from "./SalesChart";
 import StockPanel from "./StockPanel";
 import RequestsPanel from "./RequestsPanel";
 import { peso, withinLastDays } from "../lib/format";
-import { salesByDay } from "../data/system";
+import { salesByDay } from "../services/salesService";
 
 const Kpis = ({ children }) => (
   <div className="mb-4 grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] overflow-hidden rounded-md border border-line bg-surface">
@@ -19,15 +19,16 @@ const Cols = ({ children }) => (
 );
 
 export default function Dashboard({ role, user, data, onDecide, onPage }) {
-  const { products, requests, employees, attendance, transactions } = data;
+  const { products, requests, employees, attendance, transactions, sales } = data;
   const low = products.filter((p) => p.stock <= p.min).length;
   const out = products.filter((p) => p.stock <= 0).length;
   const clocked = employees.filter((e) => attendance[e.id]?.timeIn).length;
   const weekExpenses = transactions
     .filter((t) => t.type === "Cash out" && withinLastDays(t.date, 7))
     .reduce((sum, t) => sum + t.amount, 0);
-  const week = salesByDay.reduce((t, d) => t + d.value, 0);
-  const today = salesByDay[salesByDay.length - 1];
+  const dailySales = salesByDay(sales);
+  const week = dailySales.reduce((t, d) => t + d.value, 0);
+  const today = dailySales[dailySales.length - 1];
 
   if (role === "owner")
     return (
@@ -44,7 +45,7 @@ export default function Dashboard({ role, user, data, onDecide, onPage }) {
         </Kpis>
         <Cols>
           <Panel title="Sales, last 7 days">
-            <SalesChart data={salesByDay} />
+            <SalesChart data={dailySales} />
           </Panel>
           <RequestsPanel
             requests={requests}

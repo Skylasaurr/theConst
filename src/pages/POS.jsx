@@ -11,7 +11,7 @@ import ReceiptModal from "../components/pos/ReceiptModal";
 import useLoading from "../hooks/useLoading";
 import { POS_PAGE_SIZE } from "../constants/sales";
 import { peso } from "../utils/format";
-import { lookupProduct, searchProducts } from "../services/productService";
+import { searchProducts } from "../services/productService";
 import { newestFirst, validateCheckout } from "../services/salesService";
 import { pendingVoidSaleIds } from "../services/requestService";
 
@@ -26,6 +26,9 @@ export default function POS({ data, cart, user, notify }) {
   const [receipt, setReceipt] = useState(null);
   const [voidTarget, setVoidTarget] = useState(null);
   const [voidReason, setVoidReason] = useState("");
+  const [paymentTarget, setPaymentTarget] = useState(null);
+  const [paymentReference, setPaymentReference] = useState("");
+  const [otherPaymentName, setOtherPaymentName] = useState("");
   const codeRef = useRef(null);
   const saleRef = useRef(null);
   const loading = useLoading(800);
@@ -52,16 +55,13 @@ export default function POS({ data, cart, user, notify }) {
   const submitCode = (e) => {
     e.preventDefault();
     if (!code.trim()) return;
-    const { product, matches: found } = lookupProduct(products, code);
+    const matchesBySku = products.filter((p) => p.sku.trim().toLowerCase() === code.trim().toLowerCase());
+    const product = matchesBySku.length === 1 ? matchesBySku[0] : null;
 
     if (!product) {
-      if (found.length) {
-        setQuery(code);
-        setVisible(POS_PAGE_SIZE);
-        setCodeError(`${found.length} products match "${code.trim()}". Pick one below.`);
-      } else {
-        setCodeError(`No product found for "${code.trim()}".`);
-      }
+      setCodeError(matchesBySku.length > 1
+        ? `SKU "${code.trim()}" is ambiguous. Ask an administrator to correct duplicate SKUs.`
+        : `No active product found for SKU "${code.trim()}".`);
       return;
     }
 
@@ -77,21 +77,25 @@ export default function POS({ data, cart, user, notify }) {
       products,
       method: cart.method,
       received: cart.received,
+      paymentReference: cart.paymentReference,
+      otherPaymentName: cart.otherPaymentName,
     });
     if (error) {
       setCheckoutError(error);
       return;
     }
     setCheckoutError("");
-    loading.run("Processing payment", () => {
-      const result = data.completeSale({
+    loading.run("Processing payment", async () => {
+      const result = await data.completeSale({
         items: cart.items,
         method: cart.method,
         received: cart.received,
+        paymentReference: cart.paymentReference,
+        otherPaymentName: cart.otherPaymentName,
         cashier: user.name,
       });
-      if (!result.ok) {
-        setCheckoutError(result.error);
+      if (!result?.ok) {
+        if (result?.error) setCheckoutError(result.error);
         return;
       }
       cart.clear();
@@ -109,11 +113,23 @@ export default function POS({ data, cart, user, notify }) {
     setVoidTarget(null);
     setVoidReason("");
   };
+  const closePaymentEdit = () => {
+    setPaymentTarget(null);
+    setPaymentReference("");
+    setOtherPaymentName("");
+  };
+  const savePaymentEdit = async (e) => {
+    e.preventDefault();
+    if (!paymentTarget || !paymentReference.trim()) return;
+    if (!(await data.updateSalePayment(paymentTarget.id, paymentReference.trim(), otherPaymentName.trim()))) return;
+    notify("Payment reference updated");
+    closePaymentEdit();
+  };
 
-  const sendVoid = (e) => {
+  const sendVoid = async (e) => {
     e.preventDefault();
     if (!voidReason.trim()) return;
-    data.requestVoid(voidTarget, user.name, voidReason.trim());
+    if (!(await data.requestVoid(voidTarget, user.name, voidReason.trim()))) return;
     notify("Void request sent to the owner");
     closeVoid();
   };
@@ -134,7 +150,7 @@ export default function POS({ data, cart, user, notify }) {
           <Panel>
             <form onSubmit={submitCode}>
               <label htmlFor="pos-code" className="mb-1.5 block text-sm font-semibold">
-                Enter product code or name
+                Enter or Scan Product SKU
               </label>
               <div className="flex gap-2">
                 <input
@@ -145,7 +161,8 @@ export default function POS({ data, cart, user, notify }) {
                     setCode(e.target.value);
                     setCodeError("");
                   }}
-                  placeholder="Scan product barcode or type SKU (e.g. PPR0001)"
+                  placeholder="Enter or scan a product SKU"
+                  autoFocus
                   autoComplete="off"
                   aria-invalid={!!codeError}
                   className={inputClass}
@@ -201,7 +218,7 @@ export default function POS({ data, cart, user, notify }) {
               </select>
             </div>
 
-            <div className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-3">
+            <div className="mt-4 max-h-[420px] overflow-y-auto pr-1 grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-3">
               {matches.slice(0, visible).map((product) => (
                 <ProductCard
                   key={product.id}
@@ -230,6 +247,11 @@ export default function POS({ data, cart, user, notify }) {
             pendingVoids={pendingVoids}
             onView={setReceipt}
             onRequestVoid={setVoidTarget}
+            onEditPayment={(sale) => {
+              setPaymentTarget(sale);
+              setPaymentReference(sale.payment?.reference ?? "");
+              setOtherPaymentName(sale.payment?.otherMethod ?? "");
+            }}
           />
         </div>
 
@@ -258,6 +280,30 @@ export default function POS({ data, cart, user, notify }) {
       )}
 
       <ReceiptModal sale={receipt} onClose={closeReceipt} />
+
+      <Modal open={!!paymentTarget} title="Edit e-payment details" onClose={closePaymentEdit}>
+        {paymentTarget && (
+          <form onSubmit={savePaymentEdit}>
+            <p className="m-0 mb-3 text-sm text-muted">
+              Receipt {paymentTarget.id}. Transaction amount and other financial details cannot be changed here.
+            </p>
+            {paymentTarget.payment?.method === "Other E-Payment" && (
+              <label className="mb-3 block text-sm font-semibold">
+                Payment method
+                <input className={`${inputClass} mt-1`} value={otherPaymentName} onChange={(e) => setOtherPaymentName(e.target.value)} required />
+              </label>
+            )}
+            <label className="block text-sm font-semibold">
+              Reference number
+              <input className={`${inputClass} mt-1`} value={paymentReference} onChange={(e) => setPaymentReference(e.target.value)} required />
+            </label>
+            <div className="mt-4 flex justify-end gap-2">
+              <Button variant="ghost" onClick={closePaymentEdit}>Cancel</Button>
+              <Button type="submit" variant="primary" disabled={!paymentReference.trim() || (paymentTarget.payment?.method === "Other E-Payment" && !otherPaymentName.trim())}>Save details</Button>
+            </div>
+          </form>
+        )}
+      </Modal>
 
       <Modal
         open={!!voidTarget}

@@ -1,37 +1,40 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import AdminLayout from "./layouts/AdminLayout";
 import Panel from "./components/Panel";
 import Toast from "./components/Toast";
-import LoginPage from "./Pages/LoginPage";
-import Dashboard from "./Pages/Dashboard";
-import AttendancePage from "./Pages/AttendancePage";
-import IWSEmployees from "./Pages/IWSEmployees";
-import WeeklyDtr from "./Pages/WeeklyDTR";
-import Expenses from "./Pages/Expenses";
-import Inventory from "./Pages/Inventory";
-import InventoryReport from "./Pages/InventoryReport";
-import Reports from "./Pages/Reports";
-import SalesReport from "./Pages/SalesReport";
-import RequestsPage from "./Pages/RequestsPage";
-import MyRequests from "./Pages/MyRequests";
-import POS from "./Pages/POS";
+import LoginPage from "./pages/LoginPage";
+import Dashboard from "./pages/Dashboard";
+import IWSEmployees from "./pages/IWSEmployees";
+import WeeklyDtr from "./pages/WeeklyDTR";
+import Expenses from "./pages/Expenses";
+import Inventory from "./pages/Inventory";
+import InventoryReport from "./pages/InventoryReport";
+import Reports from "./pages/Reports";
+import SalesReport from "./pages/SalesReport";
+import RequestsPage from "./pages/RequestsPage";
+import MyRequests from "./pages/MyRequests";
+import POS from "./pages/POS";
 import useAdminData from "./hooks/useAdminData";
 import usePosCart from "./hooks/usePosCart";
 import { fullName } from "./utils/format";
 import { NAV, ROLES } from "./constants/navigation";
-import { DEMO_USER, users } from "./data/accounts";
+import { clearToken, currentUser } from "./services/apiClient";
+
+const AttendancePage = lazy(() => import("./pages/AttendancePage"));
 
 export default function App() {
   const [initialLoading, setInitialLoading] = useState(true);
   const [loggedIn, setLoggedIn] = useState(false);
-  const [attendanceMode, setAttendanceMode] = useState(false);
-  const [role, setRole] = useState("owner");
+  const [showAttendanceKiosk, setShowAttendanceKiosk] = useState(false);
+  const [sessionUser, setSessionUser] = useState(null);
+  const role = sessionUser?.role;
   const [page, setPage] = useState("dash");
+  const [requestPrefill, setRequestPrefill] = useState(null);
   const [toast, setToast] = useState("");
   const [theme, setTheme] = useState(() =>
     matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light",
   );
-  const data = useAdminData();
+  const data = useAdminData(!!sessionUser);
   const cart = usePosCart(data.products);
 
   useEffect(() => {
@@ -39,8 +42,16 @@ export default function App() {
   }, [theme]);
 
   useEffect(() => {
-    const timer = setTimeout(() => setInitialLoading(false), 5500);
-    return () => clearTimeout(timer);
+    let active = true;
+    if (!localStorage.getItem("impig_access_token")) {
+      setInitialLoading(false);
+      return () => { active = false; };
+    }
+    currentUser()
+      .then((account) => { if (active) { setSessionUser(account); setLoggedIn(true); } })
+      .catch(() => { clearToken(); })
+      .finally(() => { if (active) setInitialLoading(false); });
+    return () => { active = false; };
   }, []);
 
   useEffect(() => {
@@ -51,19 +62,21 @@ export default function App() {
 
   const logout = () => {
     cart.reset();
-    setRole("owner");
     setPage("dash");
+    setSessionUser(null);
     setLoggedIn(false);
+    clearToken();
   };
 
-  const user = users.find((u) => u.id === DEMO_USER[role]);
-  const items = NAV[role];
+  const user = sessionUser;
+  const items = role ? (NAV[role] ?? []) : [];
   const roleLabel = ROLES.find(([value]) => value === role)?.[1];
-  const title = (items.find(([id]) => id === page) || items[0])[1];
+  const title = (items.find(([id]) => id === page) || items[0] || ["", ""])[1];
 
-  const decide = (req, status) => {
-    data.decideRequest(req.id, status);
-    setToast(`Request ${status}`);
+  const decide = async (req, status, reason) => {
+    const saved=await data.decideRequest(req.id, status, reason);
+    if(saved) setToast(`Request ${status}`);
+    return saved;
   };
 
   const roster = data.employees.map((e) => ({
@@ -92,6 +105,11 @@ export default function App() {
         <Inventory
           data={data}
           notify={setToast}
+          role={role}
+          onSendRequest={(product) => {
+            setRequestPrefill({ type: "Request Restock", productId: product.id });
+            setPage("req");
+          }}
           readOnly={role === "cashier"}
           canDelete={role === "owner"}
         />
@@ -102,6 +120,7 @@ export default function App() {
         <WeeklyDtr
           employee={roster[0]}
           employees={roster}
+          data={data}
           onBack={() => setPage("dash")}
         />
       );
@@ -126,9 +145,15 @@ export default function App() {
         <MyRequests
           role={role}
           requests={data.requests}
+          products={data.products}
+          categories={data.categories}
           user={user}
           notify={setToast}
           onCreate={data.submitRequest}
+          onUpdate={data.updateRequest}
+          onAppeal={data.appealRequest}
+          initialRequest={requestPrefill}
+          onClearInitialRequest={() => setRequestPrefill(null)}
         />
       );
     }
@@ -139,19 +164,11 @@ export default function App() {
     );
   };
 
-  if (attendanceMode) {
+  if (!loggedIn && showAttendanceKiosk) {
     return (
-      <>
-        <AttendancePage
-          data={data}
-          notify={setToast}
-          onBack={() => {
-            setAttendanceMode(false);
-            setToast("");
-          }}
-        />
-        <Toast message={toast} />
-      </>
+      <Suspense fallback={<p className="p-6 text-center">Loading attendance kiosk...</p>}>
+        <AttendancePage onBack={() => setShowAttendanceKiosk(false)} />
+      </Suspense>
     );
   }
 
@@ -159,13 +176,10 @@ export default function App() {
     return (
       <LoginPage
         loading={initialLoading}
-        onAttendance={() => {
-          setToast("");
-          setAttendanceMode(true);
-        }}
+        onAttendance={() => setShowAttendanceKiosk(true)}
         onLogin={(account) => {
-          setAttendanceMode(false);
-          setRole(account.role);
+          setShowAttendanceKiosk(false);
+          setSessionUser(account);
           setPage("dash");
           setLoggedIn(true);
         }}
@@ -173,8 +187,30 @@ export default function App() {
     );
   }
 
+  if (data.loading) {
+    return <LoginPage loading onLogin={() => {}} />;
+  }
+  if (data.loadError) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-[#edf2ef] p-6">
+        <section className="max-w-xl rounded-2xl bg-white p-8 shadow-xl">
+          <h1 className="m-0 text-xl font-bold text-red-700">Could not load system data</h1>
+          <p role="alert" className="mt-3 text-gray-700">{data.loadError}</p>
+          <button className="mr-3 rounded bg-green-800 px-4 py-2 text-white" onClick={data.refresh}>Retry</button>
+          <button className="rounded border px-4 py-2" onClick={logout}>Sign out</button>
+        </section>
+      </main>
+    );
+  }
+
   return (
     <>
+      {data.actionError && (
+        <div role="alert" className="fixed left-1/2 top-3 z-[100] -translate-x-1/2 rounded-lg bg-red-700 px-4 py-3 text-sm font-semibold text-white shadow-lg">
+          {data.actionError}
+          <button className="ml-3 text-white underline" onClick={data.clearActionError}>Dismiss</button>
+        </div>
+      )}
       <AdminLayout
         roleLabel={roleLabel}
         user={user}

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { DEMO_USER, PASSWORD, users } from "../data/accounts";
+import { login } from "../services/apiClient";
 import bg from "../assets/iws-map.png";
 
 function Logo({ large = false }) {
@@ -34,23 +34,20 @@ export default function LoginPage({ onLogin, onAttendance, loading }) {
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault();
-
-    const account = users.find(
-      (user) =>
-        user.no.toLowerCase() === employeeId.trim().toLowerCase() &&
-        DEMO_USER[user.role] === user.id,
-    );
-
-    if (!account || password !== PASSWORD) {
-      setError("Enter a valid employee ID and password.");
-      return;
-    }
-
     setError("");
-    onLogin?.(account);
+    setSubmitting(true);
+    try {
+      const account = await login(employeeId.trim(), password);
+      onLogin?.(account);
+    } catch (loginError) {
+      setError(loginError.message);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   if (loading) {
@@ -223,7 +220,7 @@ export default function LoginPage({ onLogin, onAttendance, loading }) {
                   setEmployeeId(e.target.value);
                   setError("");
                 }}
-                placeholder="Employee ID"
+                placeholder="Employee ID or username"
                 autoComplete="username"
                 required
               />
@@ -262,28 +259,21 @@ export default function LoginPage({ onLogin, onAttendance, loading }) {
 
               <button
                 type="submit"
+                disabled={submitting}
                 className="w-full rounded-full bg-[#006333] px-5 py-4 font-bold text-white shadow-md transition hover:-translate-y-0.5 hover:bg-[#004d28] md:py-3"
               >
-                Sign In
+                {submitting ? "Signing In..." : "Sign In"}
               </button>
             </form>
 
-            <button
-              type="button"
-              onClick={() => onAttendance?.()}
-              className="mt-3 w-full rounded-full border-2 border-[#ff9800] bg-[#ffa500] px-5 py-3.5 font-bold text-white transition hover:-translate-y-0.5 hover:bg-[#f39200] md:py-2.5"
-            >
-              Attendance
-            </button>
-
-            <div className="mt-7 rounded-xl border border-green-100 bg-[#f0fbf4] p-4 text-center md:mt-3 md:p-3">
-              <p className="text-sm font-bold text-green-900">
-                Regular employees
-              </p>
-              <p className="mt-2 text-sm leading-6 text-gray-600 md:mt-3 md:leading-5">
-                Regular staff don't need an account. Tap Attendance to time in
-                and out with your ID.
-              </p>
+            <div className="mt-7 md:mt-3">
+              <button
+                type="button"
+                onClick={onAttendance}
+                className="w-full rounded-full bg-amber-500 px-5 py-3 font-bold text-gray-950 shadow-md transition hover:bg-amber-400"
+              >
+                Attendance
+              </button>
             </div>
 
             <div className="mt-7 text-center md:mt-3">

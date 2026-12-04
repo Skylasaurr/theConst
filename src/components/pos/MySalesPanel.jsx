@@ -15,13 +15,13 @@ const statusOf = (sale, pendingVoids) => {
 
 const th = "px-2 py-2 text-[13px] font-semibold text-muted";
 
-export default function MySalesPanel({ sales, pendingVoids, onView, onRequestVoid }) {
+export default function MySalesPanel({ sales, pendingVoids, onView, onRequestVoid, onEditPayment }) {
   const [shown, setShown] = useState(MY_SALES_PAGE_SIZE);
   const rows = sales.slice(0, shown);
 
   return (
     <Panel title="My sales">
-      <div className="overflow-x-auto">
+      <div className="max-h-[420px] overflow-auto">
         <table className="w-full min-w-[640px] border-collapse text-left text-sm">
           <thead>
             <tr className="border-b border-line">
@@ -31,7 +31,7 @@ export default function MySalesPanel({ sales, pendingVoids, onView, onRequestVoi
               <th className={`${th} text-right`}>Total</th>
               <th className={th}>Payment</th>
               <th className={th}>Status</th>
-              <th className={th}></th>
+              <th className={th}>Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -65,9 +65,14 @@ export default function MySalesPanel({ sales, pendingVoids, onView, onRequestVoi
                     </StatusBadge>
                   </td>
                   <td className="px-2 py-2 text-right">
-                    <Button small disabled={locked} onClick={() => onRequestVoid(sale)}>
-                      Request void
-                    </Button>
+                    <div className="flex justify-end gap-1">
+                      {["GCash", "Other E-Payment"].includes(sale.payment?.method) && (
+                        <Button small disabled={sale.status === "voided"} onClick={() => onEditPayment(sale)}>
+                          Edit payment
+                        </Button>
+                      )}
+                      <Button small disabled={locked} onClick={() => onRequestVoid(sale)}>Request void</Button>
+                    </div>
                   </td>
                 </tr>
               );

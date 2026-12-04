@@ -1,20 +1,8 @@
-import { initialSales } from '../data/sales'
-import { PAYMENT_METHODS, SALE_STATUS } from '../constants/sales'
-import { daysAgo, isoDate, peso, pluralUnit, receiptNumber } from '../utils/format'
-import { nextNumber } from '../utils/ids'
+import { PAYMENT_METHODS } from '../constants/sales'
+import { daysAgo, peso, pluralUnit } from '../utils/format'
 
 const toCents = (n) => Math.round(Number(n) * 100)
 export const roundMoney = (n) => toCents(n) / 100
-
-export const getSales = () =>
-  initialSales.map((s) => ({
-    ...s,
-    items: s.items.map((i) => ({ ...i })),
-    payment: { ...s.payment },
-  }))
-
-export const isCounted = (sale) => sale.status !== SALE_STATUS.voided
-export const countedSales = (sales) => sales.filter(isCounted)
 
 export const salesByDay = (sales, days = 7) =>
   Array.from({ length: days }, (_, i) => {
@@ -77,7 +65,7 @@ export const setCartQty = (items, products, productId, qty) => {
 export const removeFromCart = (items, productId) =>
   items.filter((i) => i.productId !== productId)
 
-export const validateCheckout = ({ items, products, method, received }) => {
+export const validateCheckout = ({ items, products, method, received, paymentReference, otherPaymentName }) => {
   if (!items.length) return 'Add at least one item to the sale.'
 
   for (const item of items) {
@@ -97,35 +85,13 @@ export const validateCheckout = ({ items, products, method, received }) => {
       return `Cash received is short by ${peso(roundMoney(total - amount))}.`
     }
   }
+  if (method === 'GCash' && !String(paymentReference ?? '').trim()) {
+    return 'Enter the GCash reference number.'
+  }
+  if (method === 'Other E-Payment') {
+    if (!String(otherPaymentName ?? '').trim()) return 'Enter the actual payment method name.'
+    if (!String(paymentReference ?? '').trim()) return 'Enter the e-payment reference number.'
+  }
 
   return null
 }
-
-const createSale = ({ sales, items, method, received, cashier, now = new Date() }) => {
-  const { subtotal, total } = cartTotals(items)
-  const paid = method === 'Cash' ? roundMoney(received) : total
-  return {
-    id: receiptNumber(nextNumber(sales.map((s) => s.id), /^R-(\d+)$/)),
-    date: isoDate(now),
-    createdAt: now.toISOString(),
-    cashier,
-    items: items.map(({ productId, sku, name, unit, price, qty }) => ({
-      productId, sku, name, unit, price, qty,
-    })),
-    subtotal,
-    total,
-    payment: { method, received: paid, change: roundMoney(paid - total) },
-    status: SALE_STATUS.paid,
-  }
-}
-
-export const checkout = ({ products, sales, items, method, received, cashier }) => {
-  const error = validateCheckout({ items, products, method, received })
-  if (error) return { ok: false, error }
-  return { ok: true, sale: createSale({ sales, items, method, received, cashier }) }
-}
-
-export const voidSale = (sales, id) =>
-  sales.map((s) =>
-    s.id === id ? { ...s, status: SALE_STATUS.voided, voidedAt: new Date().toISOString() } : s,
-  )

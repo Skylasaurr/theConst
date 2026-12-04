@@ -68,53 +68,41 @@ export default function Inventory({ data, notify, readOnly = false, canDelete = 
   const shown =
     category === "all" ? products : products.filter((p) => p.cat === category);
 
-  const saveProduct = (values) => {
+  const saveProduct = async (values) => {
     if (dialog.product) {
-      data.updateProduct(dialog.product.id, values);
+      if (!(await data.updateProduct(dialog.product.id, values))) return;
       notify(`Saved changes to ${values.name}`);
     } else {
-      data.addProduct(values);
+      if (!(await data.addProduct(values))) return;
       notify(`${values.name} added to inventory`);
     }
     close();
   };
-  const addStock = (product, qty) => {
-    data.addStock(product.id, qty);
+  const addStock = async (product, qty) => {
+    if (!(await data.addStock(product.id, qty))) return;
     notify(`Added ${qty} ${product.unit} to ${product.name}`);
     close();
   };
-  const removeProduct = () => {
+  const removeProduct = async () => {
     if (!canDelete) return;
-    data.deleteProduct(dialog.product.id);
+    if (!(await data.deleteProduct(dialog.product.id))) return;
     notify(`${dialog.product.name} deleted`);
     close();
   };
-  const importProducts = ({ valid, skipped }) => {
-    for (const name of new Set(valid.map((p) => p.cat))) {
-      if (!categories.some((c) => c.name.toLowerCase() === name.toLowerCase()))
-        data.addCategory(name);
-    }
-    const resolved = valid.map((p) => ({
-      ...p,
-      cat:
-        categories.find((c) => c.name.toLowerCase() === p.cat.toLowerCase())
-          ?.name ?? p.cat,
-    }));
-    data.importProducts(resolved);
-    notify(
-      `Imported ${valid.length} product${valid.length === 1 ? "" : "s"}${skipped ? `, skipped ${skipped}` : ""}`,
-    );
+  const importProducts = async ({ created = 0, updated = 0 }) => {
+    await data.importProducts();
+    notify(`Imported ${created} new product${created === 1 ? "" : "s"}${updated ? ` and updated ${updated}` : ""}`);
     close();
   };
-  const renameCategory = (id, name) => {
+  const renameCategory = async (id, name) => {
     const old = categories.find((c) => c.id === id)?.name;
-    const ok = data.renameCategory(id, name);
+    const ok = await data.renameCategory(id, name);
     if (ok && category === old) setCategory(name.trim());
     return ok;
   };
-  const removeCategory = (c) => {
+  const removeCategory = async (c) => {
     if (!canDelete) return;
-    if (data.deleteCategory(c.id)) {
+    if (await data.deleteCategory(c.id)) {
       if (category === c.name) setCategory("all");
       notify(`Category "${c.name}" deleted`);
     }
@@ -125,7 +113,7 @@ export default function Inventory({ data, notify, readOnly = false, canDelete = 
       <div className="flex flex-col flex-wrap gap-2.5 sm:flex-row">
         {!readOnly && (
           <Button onClick={() => setDialog({ type: "import" })}>
-            <Icon name="upload" /> Import CSV
+            <Icon name="upload" /> Import Excel
           </Button>
         )}
 
@@ -197,6 +185,7 @@ export default function Inventory({ data, notify, readOnly = false, canDelete = 
       />
       <ImportProductsModal
         open={dialog?.type === "import"}
+        categories={categories}
         onImport={importProducts}
         onClose={close}
       />

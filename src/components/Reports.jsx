@@ -2,11 +2,9 @@ import { useState } from "react";
 import Panel from "./Panel";
 import Button from "./Button";
 import Icon from "./Icon";
-import ConfirmDialog from "./ConfirmDialog";
 import KpiCard from "./KpiCard";
 import { peso, kpeso, daysAgo, withinLastDays } from "../lib/format";
 import { toCsv, downloadFile } from "../lib/csv";
-import { salesRecords } from "../data/system";
 
 const RANGES = [["1", "Today"], ["7", "7 days"], ["30", "30 days"]];
 const PRINT_CSS = `@media print {
@@ -31,12 +29,11 @@ const Bars = ({ rows, color }) => {
 };
 
 export default function Reports({ data, notify }) {
-  const { transactions } = data;
+  const { transactions, sales: allSales = [] } = data;
   const [range, setRange] = useState("7");
-  const [confirmReset, setConfirmReset] = useState(false);
   const days = Number(range);
 
-  const sales = salesRecords.filter((s) => withinLastDays(s.date, days));
+  const sales = allSales.filter((s) => withinLastDays(s.date, days));
   const spent = transactions.filter((t) => t.type === "Cash out" && withinLastDays(t.date, days));
   const revenue = sales.reduce((t, s) => t + s.total, 0);
   const expenses = spent.reduce((t, x) => t + x.amount, 0);
@@ -83,7 +80,6 @@ export default function Reports({ data, notify }) {
         <div className="ml-auto flex flex-wrap gap-2">
           <Button onClick={exportCsv} disabled={sales.length === 0}><Icon name="download" /> Export sales CSV</Button>
           <Button onClick={() => window.print()}><Icon name="printer" /> Print</Button>
-          <Button onClick={() => setConfirmReset(true)}><Icon name="rotate" /> Reset demo data</Button>
         </div>
       </div>
 
@@ -131,14 +127,6 @@ export default function Reports({ data, notify }) {
         </Panel>
       </div>
 
-      <ConfirmDialog
-        open={confirmReset}
-        title="Reset demo data?"
-        message="Inventory, employees, expenses and requests go back to the original sample records."
-        confirmLabel="Yes, reset"
-        onConfirm={() => { data.resetAll(); setConfirmReset(false); notify("Demo data reset"); }}
-        onClose={() => setConfirmReset(false)}
-      />
     </div>
   );
 }
