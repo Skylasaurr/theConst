@@ -1,5 +1,12 @@
 node_modules/
+**/node_modules/
 dist/
+**/dist/
 .env
-.env.local
-.vscode/
+**/.env
+.env.*
+**/.env.*
+!.env.example
+!**/.env.example
+.gitignore-folder-backup/
+**/.gitignore-folder-backup/

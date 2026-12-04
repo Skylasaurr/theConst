@@ -28,17 +28,20 @@ jobs:
         with:
           node-version: 20
           cache: npm
+          cache-dependency-path: impig-react/package-lock.json
 
       - name: Install dependencies
+        working-directory: impig-react
         run: npm ci
 
       - name: Build React project
+        working-directory: impig-react
         run: npm run build
 
       - name: Upload production files
         uses: actions/upload-pages-artifact@v3
         with:
-          path: ./dist
+          path: ./impig-react/dist
 
   deploy:
     environment:

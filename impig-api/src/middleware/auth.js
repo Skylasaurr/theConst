@@ -1,0 +1,45 @@
+import jwt from "jsonwebtoken";
+import { HttpError } from "../errors.js";
+import { pool } from "../db.js";
+
+export const ROLE_KEYS = {
+  Administrator: "owner",
+  Cashier: "cashier",
+  "Inventory Staff": "inventory",
+};
+
+export async function requireAuth(req, res, next) {
+  const header = req.headers.authorization ?? "";
+  const [scheme, token] = header.split(/\s+/, 2);
+  if (scheme?.toLowerCase() !== "bearer" || !token)
+    return next(new HttpError(401, "Please log in again."));
+  try {
+    req.user = jwt.verify(token, process.env.JWT_SECRET);
+  } catch {
+    return next(new HttpError(401, "Please log in again."));
+  }
+  try {
+    if (!req.user || typeof req.user !== "object" || !req.user.userId)
+      throw new HttpError(401, "Please log in again.");
+    const [[account]] = await pool.query(
+      "SELECT u.account_status,r.role_name FROM users u JOIN user_role r ON r.role_id=u.role_id WHERE u.user_id = ?",
+      [req.user.userId],
+    );
+    if (
+      !account ||
+      account.account_status !== "Active" ||
+      ROLE_KEYS[account.role_name] !== req.user.role
+    )
+      throw new HttpError(401, "Please log in again.");
+    next();
+  } catch (error) {
+    next(error);
+  }
+}
+
+export const requireRole =
+  (...roles) =>
+  (req, res, next) =>
+    roles.includes(req.user.role)
+      ? next()
+      : next(new HttpError(403, "You are not allowed to do this."));
