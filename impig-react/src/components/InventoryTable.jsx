@@ -30,6 +30,7 @@ export default function InventoryTable({
   onEdit,
   onDelete,
   onAddStock,
+  onSendRequest,
   readOnly = false,
   canDelete = true,
 }) {
@@ -201,6 +202,15 @@ export default function InventoryTable({
                         className={`${action} bg-ok/15 text-ok hover:bg-ok hover:text-surface`}
                       >
                         <Icon name="edit" className="h-3.5 w-3.5" /> Edit
+                      </button>
+                    )}
+                    {readOnly && onSendRequest && (
+                      <button
+                        onClick={() => onSendRequest(p)}
+                        aria-label={`Request restock for ${p.name}`}
+                        className={`${action} bg-ok/15 text-ok hover:bg-ok hover:text-surface`}
+                      >
+                        <Icon name="plus" className="h-3.5 w-3.5" /> Request
                       </button>
                     )}
                     {!readOnly && canDelete && (

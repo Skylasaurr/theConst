@@ -20,6 +20,14 @@ const TYPES_BY_ROLE = {
   },
 };
 
+const TYPE_LABELS = {
+  restock: "Request Restock",
+  product_add: "Add New Product",
+  product_edit: "Edit Product Information",
+  category_add: "Add New Category",
+  category_edit: "Edit Existing Category",
+  inventory_concern: "Other Inventory Concern",
+};
 const label = "block text-sm font-semibold";
 const field = "rounded border border-line bg-surface px-3 py-2 text-ink";
 
@@ -31,6 +39,7 @@ export default function NewRequestModal({
   products = [],
   categories = [],
   initialRequest,
+  editing = null,
 }) {
   const TYPES = TYPES_BY_ROLE[role] ?? TYPES_BY_ROLE.cashier;
   const firstType = Object.keys(TYPES)[0];
@@ -46,8 +55,28 @@ export default function NewRequestModal({
   const [minimum, setMinimum] = useState("0");
   const [categoryName, setCategoryName] = useState("");
 
+  const editLabel = editing ? (TYPE_LABELS[editing.type] ?? (editing.type === "cashier_issue" ? editing.payload?.requestType : null)) : null;
+  const legacyEdit = Boolean(editing && !editLabel);
+
   useEffect(() => {
-    if (!open || !initialRequest) return;
+    if (!open || !editing) return;
+    const p = editing.payload ?? {};
+    setType(editLabel ?? firstType);
+    setReason(editing.reason ?? "");
+    setProductId(p.productId ?? "");
+    setQuantity(String(p.quantity ?? p.stock ?? ""));
+    const source = p.changes ?? p;
+    setName(source.name ?? "");
+    setCategoryId(String(source.categoryId ?? ""));
+    setCategoryName(editing.type === "category_add" || editing.type === "category_edit" ? (p.name ?? "") : "");
+    setUnit(source.unit ?? "");
+    setPrice(source.price != null ? String(source.price) : "");
+    setMinimum(String(source.min ?? "0"));
+    setDetails(legacyEdit ? editing.text : String(editing.text).replace(/^[^:]+:\s*/, ""));
+  }, [open, editing]);
+
+  useEffect(() => {
+    if (!open || !initialRequest || editing) return;
     setType(initialRequest.type);
     setProductId(initialRequest.productId ?? "");
   }, [open, initialRequest]);
@@ -91,11 +120,15 @@ export default function NewRequestModal({
     reset();
     onClose();
   };
+  useEffect(() => {
+    if (!open) reset();
+  }, [open]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!ready) return;
     let payload;
+    if (legacyEdit) payload = undefined;
     if (restock) payload = { productId, quantity: Number(quantity) };
     if (addProduct) payload = { name: name.trim(), categoryId, unit: unit.trim(), price: Number(price), stock: Number(quantity), min: Number(minimum) };
     if (editProduct) payload = { productId, changes: { name: name.trim(), categoryId, unit: unit.trim(), price: Number(price), min: Number(minimum) } };
@@ -114,22 +147,22 @@ export default function NewRequestModal({
               ? `${categories.find((c) => String(c.id) === categoryId)?.name ?? "Category"} → ${categoryName.trim()}`
               : details.trim();
 
-    const result = await onSubmit({ type, details: description, reason: reason.trim(), payload });
+    const result = await onSubmit({ type: legacyEdit ? null : type, details: description, reason: reason.trim(), payload });
     if (result !== false) reset();
   };
 
   return (
-    <Modal open={open} title="New request" onClose={close}>
+    <Modal open={open} title={editing ? "Edit request" : "New request"} subtitle={editing ? `${editing.id} can be edited until it is approved.` : undefined} onClose={close}>
       <form onSubmit={handleSubmit}>
-        <label htmlFor="req-type" className={label}>Request type</label>
-        <select id="req-type" value={type} onChange={(e) => {
+        {!legacyEdit && <label htmlFor="req-type" className={label}>Request type</label>}
+        {!legacyEdit && <select id="req-type" value={type} disabled={!!editing} onChange={(e) => {
           setType(e.target.value);
           setProductId("");
           setCategoryId("");
           setQuantity("");
         }} className={`${field} mt-1 w-full`}>
           {Object.keys(TYPES).map((t) => <option key={t}>{t}</option>)}
-        </select>
+        </select>}
 
         {(restock || editProduct) && (
           <label className={`${label} mt-3`}>
@@ -199,7 +232,7 @@ export default function NewRequestModal({
           </div>
         )}
 
-        {!restock && !addProduct && !editProduct && !addCategory && !editCategory && (
+        {(legacyEdit || (!restock && !addProduct && !editProduct && !addCategory && !editCategory)) && (
           <>
             <label htmlFor="req-details" className={`${label} mt-3`}>Details</label>
             <input id="req-details" value={details} onChange={(e) => setDetails(e.target.value)} placeholder={TYPES[type]} className={`${field} mt-1 w-full`} />
@@ -210,7 +243,7 @@ export default function NewRequestModal({
         <textarea id="req-reason" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why is this needed?" className={`${field} mt-1 w-full`} />
         <div className="mt-5 flex justify-end gap-2">
           <Button type="button" variant="ghost" onClick={close}>Cancel</Button>
-          <Button type="submit" variant="primary" disabled={!ready} className="disabled:cursor-not-allowed disabled:opacity-50">Send request</Button>
+          <Button type="submit" variant="primary" disabled={!ready} className="disabled:cursor-not-allowed disabled:opacity-50">{editing ? "Save changes" : "Send request"}</Button>
         </div>
       </form>
     </Modal>

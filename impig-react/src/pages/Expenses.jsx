@@ -4,6 +4,7 @@ import Button from "../components/Button";
 import Field, { inputClass } from "../components/Field";
 import ConfirmDialog from "../components/ConfirmDialog";
 import Icon from "../components/Icon";
+import Calendar from "../components/Calendar";
 import { peso, isoDate, daysAgo } from "../utils/format";
 
 const CATEGORIES = {
@@ -26,139 +27,24 @@ const sum = (rows, type) =>
 
 function DatePicker({ value, onChange }) {
   const [open, setOpen] = useState(false);
-
-  const [view, setView] = useState(() => {
-    const [year, month] = value.split("-").map(Number);
-    return new Date(year, month - 1, 1);
-  });
-
-  const year = view.getFullYear();
-  const month = view.getMonth();
-  const firstDay = new Date(year, month, 1).getDay();
-  const days = new Date(year, month + 1, 0).getDate();
-
-  const selected = value.split("-").map(Number);
-  const today = new Date();
-
-  const changeMonth = (amount) => {
-    setView(new Date(year, month + amount, 1));
-  };
-
-  const chooseDate = (day) => {
-    const date = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-    onChange(date);
-    setOpen(false);
-  };
-
-  const displayDate = value
-    ? `${selected[1]}/${selected[2]}/${selected[0]}`
+  const display = value
+    ? new Date(`${value}T00:00:00`).toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric" })
     : "Select a date";
 
   return (
     <div className="relative">
       <button
         type="button"
-        onClick={() => {
-          const [y, m] = value.split("-").map(Number);
-          setView(new Date(y, m - 1, 1));
-          setOpen(!open);
-        }}
-        className={`${inputClass} flex w-full items-center justify-between bg-white text-left`}
+        onClick={() => setOpen(!open)}
+        className={`${inputClass} flex w-full items-center justify-between text-left`}
       >
-        <span>{displayDate}</span>
-
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          width="22"
-          height="22"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
+        <span>{display}</span>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <rect x="3" y="5" width="18" height="16" rx="2" />
           <path d="M16 3v4M8 3v4M3 10h18" />
         </svg>
       </button>
-
-      {open && (
-        <div className="absolute left-0 top-full z-50 mt-1 w-[386px] max-w-[calc(100vw-32px)] rounded-lg border-2 border-[#1f2937] bg-white p-3 text-[#1f2937] shadow-xl">
-          <div className="mb-3 flex items-center justify-between px-1">
-            <button
-              type="button"
-              onClick={() => changeMonth(-1)}
-              className="rounded px-2 py-1 text-xl hover:bg-gray-100"
-              aria-label="Previous month"
-            >
-              ‹
-            </button>
-
-            <h3 className="m-0 text-xl font-bold uppercase">
-              {view.toLocaleString("en-US", { month: "long" })} {year}
-            </h3>
-
-            <button
-              type="button"
-              onClick={() => changeMonth(1)}
-              className="rounded px-2 py-1 text-xl hover:bg-gray-100"
-              aria-label="Next month"
-            >
-              ›
-            </button>
-          </div>
-
-          <div className="grid grid-cols-7 border-l border-t border-[#d1d5db] text-center">
-            {["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"].map((day) => (
-              <div
-                key={day}
-                className="flex h-8 items-center justify-center border-b border-r border-[#d1d5db] bg-[#f3f4f6] text-xs font-bold"
-              >
-                {day}
-              </div>
-            ))}
-
-            {Array.from({ length: firstDay }, (_, i) => (
-              <div
-                key={`blank-${i}`}
-                className="h-12 border-b border-r border-[#d1d5db]"
-              />
-            ))}
-
-            {Array.from({ length: days }, (_, i) => {
-              const day = i + 1;
-
-              const isSelected =
-                selected[0] === year &&
-                selected[1] === month + 1 &&
-                selected[2] === day;
-
-              const isToday =
-                today.getFullYear() === year &&
-                today.getMonth() === month &&
-                today.getDate() === day;
-
-              return (
-                <button
-                  key={day}
-                  type="button"
-                  onClick={() => chooseDate(day)}
-                  aria-pressed={isSelected}
-                  className={`h-12 border-b border-r border-[#d1d5db] text-sm font-semibold transition-colors ${
-                    isSelected
-                      ? "bg-[#008638] text-white"
-                      : "bg-white text-[#1f2937] hover:bg-green-100"
-                  } ${isToday && !isSelected ? "font-bold" : ""}`}
-                >
-                  {day}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
+      {open && <Calendar value={value} ariaLabel="Choose transaction date" onPick={onChange} onClose={() => setOpen(false)} />}
     </div>
   );
 }

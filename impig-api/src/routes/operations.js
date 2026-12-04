@@ -471,20 +471,20 @@ router.patch("/attendance/:id/:session", owner, route(async(req,res)=>{
   res.json({ok:true,attendanceId:result});
 }));
 
-router.post("/requests", route(async(req,res)=>{
-  const b=req.body, details=text(b.text,"Request",255), reason=String(b.reason??"").trim().slice(0,255)||null;
-  const type=String(b.type??"general");
-  const requestTypes=["general","dtr","transaction","void","restock","product_add","product_edit","category_add","category_edit","cashier_issue","inventory_concern"];
-  if(!requestTypes.includes(type)) throw new HttpError(400,"Request type is invalid.");
-  if(["product_add","product_edit","category_add","category_edit"].includes(type) && req.user.role!=="inventory")
+const REQUEST_TYPES=["general","dtr","transaction","void","restock","product_add","product_edit","category_add","category_edit","cashier_issue","inventory_concern"];
+const CASHIER_REQUESTS=["Report Product or Pricing Issue","Report POS Problem","Request Transaction Assistance","Other Cashier Concern"];
+const validateRequest=async(type,payload,user)=>{
+  if(!REQUEST_TYPES.includes(type)) throw new HttpError(400,"Request type is invalid.");
+  const role=user.role, b={payload};
+  if(["product_add","product_edit","category_add","category_edit"].includes(type) && role!=="inventory")
     throw new HttpError(403,"Only Inventory Staff can request product or category changes.");
-  if(type==="cashier_issue"&&req.user.role!=="cashier") throw new HttpError(403,"Only Cashiers can submit cashier requests.");
-  if(type==="inventory_concern"&&req.user.role!=="inventory") throw new HttpError(403,"Only Inventory Staff can submit inventory concerns.");
-  if(type==="cashier_issue"&&!["Report Product or Pricing Issue","Report POS Problem","Request Transaction Assistance","Other Cashier Concern"].includes(b.payload?.requestType))
+  if(type==="cashier_issue"&&role!=="cashier") throw new HttpError(403,"Only Cashiers can submit cashier requests.");
+  if(type==="inventory_concern"&&role!=="inventory") throw new HttpError(403,"Only Inventory Staff can submit inventory concerns.");
+  if(type==="cashier_issue"&&!CASHIER_REQUESTS.includes(payload?.requestType))
     throw new HttpError(400,"Cashier request type is invalid.");
-  if(type==="inventory_concern"&&b.payload?.requestType!=="Other Inventory Concern")
+  if(type==="inventory_concern"&&payload?.requestType!=="Other Inventory Concern")
     throw new HttpError(400,"Inventory request type is invalid.");
-  if(type==="restock" && !["cashier","inventory"].includes(req.user.role))
+  if(type==="restock" && !["cashier","inventory"].includes(role))
     throw new HttpError(403,"This account cannot request stock.");
   if(type==="restock"){
     const productId=getProductId(b.payload?.productId), quantity=Number(b.payload?.quantity);
@@ -523,11 +523,16 @@ router.post("/requests", route(async(req,res)=>{
     text(b.payload?.name,"Category",100);
   }
   if(type==="void"){
-    if(req.user.role!=="cashier") throw new HttpError(403,"Only a cashier can request a sale void.");
+    if(role!=="cashier") throw new HttpError(403,"Only a cashier can request a sale void.");
     const ref=String(b.payload?.saleId??"").replace(/^R-/,""), saleNo=positiveInt(ref,"Sale ID");
-    const [[sale]]=await pool.query("SELECT transaction_id FROM business_transaction WHERE (transaction_number=? OR transaction_id=?) AND user_id=? AND transaction_type='Sale' AND voided_at IS NULL",[saleNo,saleNo,req.user.userId]);
+    const [[sale]]=await pool.query("SELECT transaction_id FROM business_transaction WHERE (transaction_number=? OR transaction_id=?) AND user_id=? AND transaction_type='Sale' AND voided_at IS NULL",[saleNo,saleNo,user.userId]);
     if(!sale) throw new HttpError(404,"Sale not found.");
   }
+};
+router.post("/requests", route(async(req,res)=>{
+  const b=req.body, details=text(b.text,"Request",255), reason=String(b.reason??"").trim().slice(0,255)||null;
+  const type=String(b.type??"general");
+  await validateRequest(type,b.payload,req.user);
   const requestId=await withTransaction(async(conn)=>{
     const [r]=await conn.query("INSERT INTO employee_request (requested_by,request_type,details,reason,payload,status) VALUES (?,?,?,?,?,'pending')",[req.user.userId,type,details,reason,b.payload?JSON.stringify(b.payload):null]);
     await conn.query("INSERT INTO employee_request_history (request_id,actor_user_id,action,new_status,new_details,reason) VALUES (?,?,'created','pending',?,?)",[r.insertId,req.user.userId,details,reason]);
@@ -544,8 +549,11 @@ router.patch("/requests/:id", route(async(req,res)=>{
     if(!existing) throw new HttpError(404,"Request not found.");
     if(existing.requested_by!==req.user.userId) throw new HttpError(403,"You can only edit your own requests.");
     if(existing.status!=="pending") throw new HttpError(409,"Only pending requests can be edited.");
+    const oldPayload=typeof existing.payload==="string"?JSON.parse(existing.payload||"null"):existing.payload;
+    const payload=req.body.payload===undefined?oldPayload:req.body.payload;
+    if(req.body.payload!==undefined) await validateRequest(existing.request_type,payload,req.user);
     await conn.query("INSERT INTO employee_request_history (request_id,actor_user_id,action,old_status,new_status,old_details,new_details,reason) VALUES (?,?,'edited',?,?,?,?,?)",[id,req.user.userId,existing.status,existing.status,existing.details,details,reason]);
-    await conn.query("UPDATE employee_request SET details=?,reason=? WHERE request_id=?", [details,reason,id]);
+    await conn.query("UPDATE employee_request SET details=?,reason=?,payload=? WHERE request_id=?",[details,reason,payload?JSON.stringify(payload):null,id]);
   });
   res.json({ok:true});
 }));
@@ -557,6 +565,7 @@ router.post("/requests/:id/appeal", route(async(req,res)=>{
     if(!existing) throw new HttpError(404,"Request not found.");
     if(existing.requested_by!==req.user.userId) throw new HttpError(403,"You can only appeal your own requests.");
     if(existing.status!=="rejected") throw new HttpError(409,"Only rejected requests can be appealed.");
+    if(existing.appeal_at) throw new HttpError(409,"This request has already been appealed.");
     await conn.query("INSERT INTO employee_request_history (request_id,actor_user_id,action,old_status,new_status,reason) VALUES (?,?,'appealed',?,?,?)",[id,req.user.userId,existing.status,"appeal_pending",appeal]);
     await conn.query("UPDATE employee_request SET status='appeal_pending',appeal_reason=?,appeal_at=CURRENT_TIMESTAMP WHERE request_id=?",[appeal,id]);
   });
@@ -630,6 +639,7 @@ router.post("/requests/:id/decision", owner, route(async(req,res)=>{
         return `${String(hour).padStart(2,"0")}:${String(minute).padStart(2,"0")}:${String(second).padStart(2,"0")}`;
       };
       const [[category]]=await conn.query("SELECT category_id FROM attendance_category WHERE category_name='Present' LIMIT 1");
+      if(!category) throw new HttpError(500,"Attendance categories are not configured.");
       if(!payload.timeIn) throw new HttpError(400,"Attendance correction must include a time-in.");
       const timeIn=parseTime(payload.timeIn), timeOut=payload.timeOut?parseTime(payload.timeOut):null;
       const [[existing]]=await conn.query("SELECT attendance_id FROM attendance WHERE employee_id=? AND attendance_date=CURRENT_DATE() FOR UPDATE",[employeeId]);
@@ -642,7 +652,7 @@ router.post("/requests/:id/decision", owner, route(async(req,res)=>{
       if(!sale||sale.voided_at) throw new HttpError(404,"Sale not found or already voided.");
       const [items]=await conn.query("SELECT product_id,quantity FROM order_details WHERE transaction_id=?",[sale.transaction_id]);
       for(const item of items) await conn.query("UPDATE product SET quantityStock=quantityStock+? WHERE product_id=?",[item.quantity,item.product_id]);
-      await conn.query("UPDATE business_transaction SET voided_at=CURRENT_TIMESTAMP,payment_status='Voided' WHERE transaction_id=?",[sale.transaction_id]);
+      await conn.query("UPDATE business_transaction SET voided_at=CURRENT_TIMESTAMP,payment_status='Voided',voided_by=?,void_reason=?,void_request_id=? WHERE transaction_id=?",[req.user.userId,r.reason,id,sale.transaction_id]);
       const refundAmount=Number(sale.amount_received)-Number(sale.change_amount);
       if(sale.payment_status==="Paid"&&refundAmount>0){
         const remarks=String(sale.remarks??"");

@@ -104,7 +104,7 @@ export default function LoginPage({ onLogin, onAttendance, loading }) {
           }
 
           .loading-bar {
-            animation: progressMove 5.3s ease-in-out forwards;
+            animation: progressMove 2.5s ease-in-out forwards;
           }
 
           .loading-light {

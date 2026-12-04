@@ -7,4 +7,3 @@ export const SALE_STATUS = {
 
 export const POS_PAGE_SIZE = 24
 export const MY_SALES_PAGE_SIZE = 8
-export const SHOW_DEMO_REQUESTS = true

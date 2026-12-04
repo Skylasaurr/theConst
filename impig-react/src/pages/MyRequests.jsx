@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import Panel from "../components/Panel";
 import Button from "../components/Button";
+import Modal from "../components/Modal";
 import NewRequestModal from "../components/NewRequestModal";
+import { inputClass } from "../components/Field";
 
 const STATUS = {
   pending: ["Pending", "text-warn"],
@@ -64,6 +66,9 @@ export default function MyRequests({
   const [tab, setTab] = useState("all");
   const [query, setQuery] = useState("");
   const [formOpen, setFormOpen] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const [appealing, setAppealing] = useState(null);
+  const [appealText, setAppealText] = useState("");
 
   useEffect(() => {
     if (initialRequest) setFormOpen(true);
@@ -84,7 +89,33 @@ export default function MyRequests({
     return inTab && (!q || words.toLowerCase().includes(q));
   });
 
+  const closeForm = () => {
+    setFormOpen(false);
+    setEditing(null);
+    onClearInitialRequest?.();
+  };
+
+  const submitAppeal = async (e) => {
+    e.preventDefault();
+    if (!appealText.trim()) return;
+    if (!(await onAppeal?.(appealing.id, appealText.trim()))) return;
+    notify?.("Appeal sent to the owner");
+    setAppealing(null);
+    setAppealText("");
+  };
+
   const send = async (draft) => {
+    if (editing) {
+      const typeLabel = draft.type;
+      const text = typeLabel ? `${typeLabel}: ${draft.details}` : draft.details;
+      const payload = editing.type === "cashier_issue" || editing.type === "inventory_concern"
+        ? { ...(draft.payload ?? editing.payload ?? {}), requestType: typeLabel ?? editing.payload?.requestType }
+        : draft.payload;
+      if (!(await onUpdate?.(editing.id, { text, reason: draft.reason, ...(payload ? { payload } : {}) }))) return false;
+      closeForm();
+      notify?.("Request updated");
+      return true;
+    }
     const typeMap = {
       "Request Restock": "restock",
       "Add New Product": "product_add",
@@ -106,8 +137,7 @@ export default function MyRequests({
         ? { ...(draft.payload ?? {}), requestType: draft.type }
         : draft.payload,
     }))) return false;
-    setFormOpen(false);
-    onClearInitialRequest?.();
+    closeForm();
     setTab("all");
     setQuery("");
     notify?.("Request sent to the owner");
@@ -180,36 +210,21 @@ export default function MyRequests({
                       >
                         {statusLabel}
                       </span>
-                      {statusKey(r) === "rejected" && r.appealReason && (
+                      {r.decisionReason && ["rejected", "appeal_pending"].includes(statusKey(r)) && (
+                        <p className="m-0 mt-1 text-xs text-bad">Rejection reason: {r.decisionReason}</p>
+                      )}
+                      {r.appealReason && (
                         <p className="m-0 mt-1 text-xs text-muted">Appeal: {r.appealReason}</p>
                       )}
                     </td>
                     <td className={`${td} whitespace-nowrap`}>
                       {statusKey(r) === "pending" && (
-                        <Button
-                          small
-                          onClick={async () => {
-                            const details = window.prompt("Edit request details", r.text);
-                            if (!details?.trim()) return;
-                            if (await onUpdate?.(r.id, { text: details.trim(), reason: r.reason })) {
-                              notify?.("Request updated");
-                            }
-                          }}
-                        >
+                        <Button small onClick={() => { setEditing(r); setFormOpen(true); }}>
                           Edit
                         </Button>
                       )}
-                      {statusKey(r) === "rejected" && (
-                        <Button
-                          small
-                          onClick={async () => {
-                            const appeal = window.prompt("Explain why this request should be reconsidered");
-                            if (!appeal?.trim()) return;
-                            if (await onAppeal?.(r.id, appeal.trim())) {
-                              notify?.("Appeal sent to the owner");
-                            }
-                          }}
-                        >
+                      {statusKey(r) === "rejected" && !r.appealReason && (
+                        <Button small onClick={() => { setAppealing(r); setAppealText(""); }}>
                           Appeal
                         </Button>
                       )}
@@ -237,12 +252,26 @@ export default function MyRequests({
         products={products}
         categories={categories}
         initialRequest={initialRequest}
-        onClose={() => {
-          setFormOpen(false);
-          onClearInitialRequest?.();
-        }}
+        editing={editing}
+        onClose={closeForm}
         onSubmit={send}
       />
+
+      <Modal open={!!appealing} title="Appeal rejected request" subtitle={appealing?.text} onClose={() => setAppealing(null)}>
+        {appealing && (
+          <form onSubmit={submitAppeal}>
+            <p className="m-0 mb-3 rounded bg-soft p-2.5 text-sm">
+              <b>Rejection reason:</b> {appealing.decisionReason || "No reason was recorded."}
+            </p>
+            <label htmlFor="appeal-reason" className="block text-sm font-semibold">Why should this be reconsidered?</label>
+            <textarea id="appeal-reason" rows={3} value={appealText} onChange={(e) => setAppealText(e.target.value)} className={`${inputClass} mt-1`} />
+            <div className="mt-4 flex justify-end gap-2">
+              <Button variant="ghost" onClick={() => setAppealing(null)}>Cancel</Button>
+              <Button type="submit" variant="primary" disabled={!appealText.trim()}>Send appeal</Button>
+            </div>
+          </form>
+        )}
+      </Modal>
     </>
   );
 }

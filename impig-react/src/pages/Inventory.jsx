@@ -13,11 +13,13 @@ import Icon from "../components/Icon";
 import { stockStatus } from "../components/StockBadge";
 import { peso } from "../utils/format";
 
-export default function Inventory({ data, notify, readOnly = false, canDelete = true }) {
+export default function Inventory({ data, notify, role = "owner", readOnly = false, canDelete = true, onSendRequest }) {
   const { products, categories } = data;
   const [category, setCategory] = useState("all");
   const [dialog, setDialog] = useState(null);
   const close = () => setDialog(null);
+  const requestMode = role === "inventory";
+  const isOwner = role === "owner";
 
   const low = products.filter((p) => stockStatus(p)[0] === "low").length;
   const out = products.filter((p) => stockStatus(p)[0] === "out").length;
@@ -68,7 +70,23 @@ export default function Inventory({ data, notify, readOnly = false, canDelete = 
   const shown =
     category === "all" ? products : products.filter((p) => p.cat === category);
 
+  const categoryId = (name) => categories.find((c) => c.name === name)?.id;
+  const sendRequest = async (input) => {
+    const saved = await data.submitRequest(input);
+    if (saved) notify("Request sent to the Administrator");
+    return !!saved;
+  };
   const saveProduct = async (values) => {
+    if (requestMode) {
+      const { reason, ...fields } = values;
+      const payload = dialog.product
+        ? { productId: dialog.product.id, changes: { name: fields.name, categoryId: String(categoryId(fields.cat)), unit: fields.unit, price: fields.price, min: fields.min } }
+        : { name: fields.name, categoryId: String(categoryId(fields.cat)), unit: fields.unit, price: fields.price, stock: fields.stock, min: fields.min };
+      const type = dialog.product ? "product_edit" : "product_add";
+      const text = dialog.product ? `Edit Product Information: ${dialog.product.name} → ${fields.name}` : `Add New Product: ${fields.name} (${fields.unit})`;
+      if (await sendRequest({ text, reason, type, payload })) close();
+      return;
+    }
     if (dialog.product) {
       if (!(await data.updateProduct(dialog.product.id, values))) return;
       notify(`Saved changes to ${values.name}`);
@@ -94,7 +112,15 @@ export default function Inventory({ data, notify, readOnly = false, canDelete = 
     notify(`Imported ${created} new product${created === 1 ? "" : "s"}${updated ? ` and updated ${updated}` : ""}`);
     close();
   };
-  const renameCategory = async (id, name) => {
+  const addCategory = async (name, reason) => {
+    if (!requestMode) return data.addCategory(name);
+    return sendRequest({ text: `Add New Category: ${name.trim()}`, reason, type: "category_add", payload: { name: name.trim() } });
+  };
+  const renameCategory = async (id, name, reason) => {
+    if (requestMode) {
+      const old = categories.find((c) => c.id === id)?.name ?? "Category";
+      return sendRequest({ text: `Edit Existing Category: ${old} → ${name.trim()}`, reason, type: "category_edit", payload: { categoryId: String(id), name: name.trim() } });
+    }
     const old = categories.find((c) => c.id === id)?.name;
     const ok = await data.renameCategory(id, name);
     if (ok && category === old) setCategory(name.trim());
@@ -111,7 +137,7 @@ export default function Inventory({ data, notify, readOnly = false, canDelete = 
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col flex-wrap gap-2.5 sm:flex-row">
-        {!readOnly && (
+        {isOwner && (
           <Button onClick={() => setDialog({ type: "import" })}>
             <Icon name="upload" /> Import Excel
           </Button>
@@ -147,6 +173,7 @@ export default function Inventory({ data, notify, readOnly = false, canDelete = 
         onView={(product) => setDialog({ type: "view", product })}
         readOnly={readOnly}
         canDelete={canDelete}
+        onSendRequest={onSendRequest}
         onEdit={(product) => setDialog({ type: "form", product })}
         onDelete={(product) => setDialog({ type: "delete", product })}
         onAddStock={(product) => setDialog({ type: "stock", product })}
@@ -154,6 +181,7 @@ export default function Inventory({ data, notify, readOnly = false, canDelete = 
       <ProductDetailsModal
         product={dialog?.type === "view" ? dialog.product : null}
         readOnly={readOnly}
+        onSendRequest={(product) => { close(); onSendRequest?.(product); }}
         onClose={close}
         onEdit={(product) => setDialog({ type: "form", product })}
         onAddStock={(product) => setDialog({ type: "stock", product })}
@@ -163,6 +191,7 @@ export default function Inventory({ data, notify, readOnly = false, canDelete = 
         product={dialog?.product ?? null}
         categories={categories}
         products={products}
+        requestMode={requestMode}
         onSubmit={saveProduct}
         onClose={close}
       />
@@ -177,7 +206,8 @@ export default function Inventory({ data, notify, readOnly = false, canDelete = 
         open={dialog?.type === "categories"}
         categories={categories}
         products={products}
-        onAdd={data.addCategory}
+        onAdd={addCategory}
+        requestMode={requestMode}
         onRename={renameCategory}
         onDelete={removeCategory}
         canDelete={canDelete}

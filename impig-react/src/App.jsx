@@ -18,12 +18,14 @@ import useAdminData from "./hooks/useAdminData";
 import usePosCart from "./hooks/usePosCart";
 import { fullName } from "./utils/format";
 import { NAV, ROLES } from "./constants/navigation";
-import { clearToken, currentUser } from "./services/apiClient";
+import { clearToken, currentUser, getToken } from "./services/apiClient";
 
 const AttendancePage = lazy(() => import("./pages/AttendancePage"));
 
 export default function App() {
   const [initialLoading, setInitialLoading] = useState(true);
+  const [initError, setInitError] = useState("");
+  const [bootAttempt, setBootAttempt] = useState(0);
   const [loggedIn, setLoggedIn] = useState(false);
   const [showAttendanceKiosk, setShowAttendanceKiosk] = useState(false);
   const [sessionUser, setSessionUser] = useState(null);
@@ -43,16 +45,26 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
-    if (!localStorage.getItem("impig_access_token")) {
+    setInitError("");
+    setInitialLoading(true);
+    const minimumDisplay = new Promise((resolve) => setTimeout(resolve, 2500));
+    const session = getToken()
+      ? currentUser().then((account) => ({ account })).catch((error) => ({ error }))
+      : Promise.resolve({});
+    Promise.all([session, minimumDisplay]).then(([result]) => {
+      if (!active) return;
+      if (result.account) {
+        setSessionUser(result.account);
+        setLoggedIn(true);
+      } else if (result.error && getToken()) {
+        setInitError(result.error.message);
+      } else if (result.error) {
+        clearToken();
+      }
       setInitialLoading(false);
-      return () => { active = false; };
-    }
-    currentUser()
-      .then((account) => { if (active) { setSessionUser(account); setLoggedIn(true); } })
-      .catch(() => { clearToken(); })
-      .finally(() => { if (active) setInitialLoading(false); });
+    });
     return () => { active = false; };
-  }, []);
+  }, [bootAttempt]);
 
   useEffect(() => {
     if (!toast) return;
@@ -163,6 +175,23 @@ export default function App() {
       </Panel>
     );
   };
+
+  if (initError) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-[#edf2ef] p-6">
+        <section className="max-w-xl rounded-2xl bg-white p-8 text-gray-800 shadow-xl">
+          <h1 className="m-0 text-xl font-bold text-red-700">Could not start the system</h1>
+          <p role="alert" className="mt-3">{initError}</p>
+          <button className="mr-3 rounded bg-green-800 px-4 py-2 text-white" onClick={() => setBootAttempt((n) => n + 1)}>Retry</button>
+          <button className="rounded border px-4 py-2" onClick={() => { clearToken(); setInitError(""); }}>Go to login</button>
+        </section>
+      </main>
+    );
+  }
+
+  if (initialLoading) {
+    return <LoginPage loading onLogin={() => {}} />;
+  }
 
   if (!loggedIn && showAttendanceKiosk) {
     return (

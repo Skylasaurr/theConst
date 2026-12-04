@@ -17,7 +17,14 @@ function validate(f) {
   return e;
 }
 
-function ProductForm({ product, categories, units, onSubmit, onClose }) {
+const validateRequest = (f, isEdit) => {
+  const e = validate(f);
+  if (isEdit) delete e.stock;
+  if (!f.reason.trim()) e.reason = "Explain why this change is needed.";
+  return e;
+};
+
+function ProductForm({ product, categories, units, requestMode, onSubmit, onClose }) {
   const [f, setF] = useState({
     name: product?.name ?? "",
     cat: product?.cat ?? "",
@@ -25,13 +32,14 @@ function ProductForm({ product, categories, units, onSubmit, onClose }) {
     price: product?.price ?? "",
     stock: product?.stock ?? 0,
     min: product?.min ?? 10,
+    reason: "",
   });
   const [errors, setErrors] = useState({});
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
 
   const submit = (e) => {
     e.preventDefault();
-    const found = validate(f);
+    const found = requestMode ? validateRequest(f, !!product) : validate(f);
     setErrors(found);
     if (Object.keys(found).length) return;
     onSubmit({
@@ -41,6 +49,7 @@ function ProductForm({ product, categories, units, onSubmit, onClose }) {
       price: Number(f.price),
       stock: Number(f.stock),
       min: Number(f.min),
+      ...(requestMode ? { reason: f.reason.trim() } : {}),
     });
   };
 
@@ -68,32 +77,39 @@ function ProductForm({ product, categories, units, onSubmit, onClose }) {
         <Field label="Selling price (₱)" required error={errors.price}>
           <input className={inputClass} type="number" min="0" step="0.01" value={f.price} onChange={set("price")} placeholder="0.00" aria-invalid={!!errors.price} />
         </Field>
-        <Field label="Available quantity" required error={errors.stock}>
-          <input className={inputClass} type="number" step="1" value={f.stock} onChange={set("stock")} aria-invalid={!!errors.stock} />
-        </Field>
+        {!(requestMode && product) && (
+          <Field label={requestMode ? "Starting quantity" : "Available quantity"} required error={errors.stock}>
+            <input className={inputClass} type="number" step="1" value={f.stock} onChange={set("stock")} aria-invalid={!!errors.stock} />
+          </Field>
+        )}
         <Field label="Low-stock threshold" required error={errors.min} hint="Alert when stock reaches this quantity.">
           <input className={inputClass} type="number" min="0" step="1" value={f.min} onChange={set("min")} aria-invalid={!!errors.min} />
         </Field>
+        {requestMode && (
+          <Field label="Reason" required error={errors.reason} className="sm:col-span-2">
+            <textarea className={inputClass} rows={2} value={f.reason} onChange={set("reason")} aria-invalid={!!errors.reason} placeholder="Why is this change needed?" />
+          </Field>
+        )}
       </div>
       <div className="mt-5 flex justify-end gap-2">
         <Button onClick={onClose}>Cancel</Button>
-        <Button type="submit" variant="primary">{product ? "Save Changes" : "Create Product"}</Button>
+        <Button type="submit" variant="primary">{requestMode ? "Send for approval" : product ? "Save Changes" : "Create Product"}</Button>
       </div>
     </form>
   );
 }
 
-export default function ProductFormModal({ open, product, categories, products, onSubmit, onClose }) {
+export default function ProductFormModal({ open, product, categories, products, requestMode = false, onSubmit, onClose }) {
   const units = [...new Set([...DEFAULT_UNITS, ...products.map((p) => p.unit)])];
   return (
     <Modal
       open={open}
       title={product ? "Edit product" : "Add product"}
-      subtitle={product ? "Update this item in your inventory." : "Create a new item in your inventory."}
+      subtitle={requestMode ? "This change is sent to the Administrator and applied only after approval." : product ? "Update this item in your inventory." : "Create a new item in your inventory."}
       size="lg"
       onClose={onClose}
     >
-      <ProductForm product={product} categories={categories} units={units} onSubmit={onSubmit} onClose={onClose} />
+      <ProductForm product={product} categories={categories} units={units} requestMode={requestMode} onSubmit={onSubmit} onClose={onClose} />
     </Modal>
   );
 }

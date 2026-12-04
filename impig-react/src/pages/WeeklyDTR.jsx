@@ -1,8 +1,9 @@
-import { Component, useState } from "react";
+import { useState } from "react";
 import Panel from "../components/Panel";
 import Button from "../components/Button";
 import Calendar from "../components/Calendar";
 import useLoading from "../hooks/useLoading";
+import { dayHours, dayMarks } from "../constants/attendance";
 
 const fromISO = (s) => new Date(s + "T00:00:00");
 const addDays = (d, n) => {
@@ -47,58 +48,48 @@ export default function WeeklyDtr({ employee, employees = [], data, onBack }) {
 
   const generate = () =>
     run("Generating weekly DTR...", async () => {
-      try {
-        const from = weekStart;
-        const to = `${addDays(start, WORK_DAYS - 1).getFullYear()}-${String(addDays(start, WORK_DAYS - 1).getMonth() + 1).padStart(2, "0")}-${String(addDays(start, WORK_DAYS - 1).getDate()).padStart(2, "0")}`;
-        const records = await data.getAttendanceHistory(employeeId, from, to);
-        if (!records) return;
-        const byDate = Object.fromEntries(records.map((record) => [record.date, record]));
-        const rows = Array.from({ length: WORK_DAYS }, (_, i) => {
-          const d = addDays(start, i);
-          const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-          const record = byDate[iso];
-          const amIn = record?.am?.timeIn ?? "";
-          const amOut = record?.am?.timeOut ?? "";
-          const pmIn = record?.pm?.timeIn ?? "";
-          const pmOut = record?.pm?.timeOut ?? "";
-          const parseMinutes = (time) => {
-            const m = /^(\d+):(\d+)\s*(AM|PM)$/i.exec(time);
-            if (!m) return null;
-            return (Number(m[1]) % 12 + (m[3].toUpperCase() === "PM" ? 12 : 0)) * 60 + Number(m[2]);
-          };
-          const intervalHours = (timeIn, timeOut) => {
-            const startMinute = parseMinutes(timeIn), endMinute = parseMinutes(timeOut);
-            return startMinute !== null && endMinute !== null
-              ? Math.max(0, Math.round(((endMinute - startMinute) / 60) * 100) / 100)
-              : 0;
-          };
-          const amHours = intervalHours(amIn, amOut);
-          const pmHours = intervalHours(pmIn, pmOut);
-          const classification=data.dayClassifications.find((item)=>item.date===iso);
-          return {
-            iso,
-            day: fmt(d, { weekday: "long" }),
-            date: fmt(d, { month: "short", day: "numeric", year: "numeric" }),
-            amIn, amOut, pmIn, pmOut,
-            categoryId: classification?.categoryId ?? data.dayCategories.find((category)=>category.name==="Regular Day")?.id,
-            category: classification?.category ?? "Regular Day",
-            hours: amHours + pmHours,
-          };
-        });
-
-  const classifyDay=async(iso,categoryId)=>{
-        const saved=await data.setDayClassification(iso,categoryId);
-        if(!saved) return;
-        setReport((current)=>current?{
-          ...current,
-          rows:current.rows.map((row)=>row.iso===iso?{...row,categoryId:saved.categoryId,category:saved.category}:row),
-        }:current);
-  };
-        setReport({ person, start, end, rows, total: rows.reduce((sum, r) => sum + r.hours, 0) });
-      } catch {
-        return;
-      }
+      const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      const records = await data.getAttendanceHistory(employeeId, weekStart, iso(addDays(start, WORK_DAYS - 1)));
+      if (!records) return;
+      const byDate = Object.fromEntries(records.map((record) => [record.date, record]));
+      const regularDay = data.dayCategories.find((category) => category.name === "Regular Day");
+      const rows = Array.from({ length: WORK_DAYS }, (_, i) => {
+        const d = addDays(start, i);
+        const key = iso(d);
+        const record = byDate[key];
+        const classification = data.dayClassifications.find((item) => item.date === key);
+        const hours = dayHours(record);
+        return {
+          iso: key,
+          day: fmt(d, { weekday: "long" }),
+          date: fmt(d, { month: "short", day: "numeric", year: "numeric" }),
+          amIn: record?.am?.timeIn ?? "",
+          amOut: record?.am?.timeOut ?? "",
+          pmIn: record?.pm?.timeIn ?? "",
+          pmOut: record?.pm?.timeOut ?? "",
+          categoryId: classification?.categoryId ?? regularDay?.id,
+          category: classification?.category ?? "Regular Day",
+          hours: hours.regular,
+          overtime: hours.overtime,
+        };
+      });
+      setReport({
+        person,
+        start,
+        end,
+        rows,
+        total: Math.round(rows.reduce((sum, r) => sum + r.hours, 0) * 100) / 100,
+        overtime: Math.round(rows.reduce((sum, r) => sum + r.overtime, 0) * 100) / 100,
+      });
     });
+
+  const classifyDay = async (key, categoryId) => {
+    const saved = await data.setDayClassification(key, categoryId);
+    if (!saved) return;
+    setReport((current) =>
+      current ? { ...current, rows: current.rows.map((row) => (row.iso === key ? { ...row, categoryId: saved.categoryId, category: saved.category } : row)) } : current,
+    );
+  };
 
   const print = () => run("Preparing to print...", () => window.print());
 
@@ -157,22 +148,13 @@ export default function WeeklyDtr({ employee, employees = [], data, onBack }) {
               </button>
             </div>
             {calOpen && (
-              <CalendarGuard
-                fallback={(error) => (
-                  <CalendarFallback
-                    error={error}
-                    value={weekStart}
-                    onPick={setWeekStart}
-                    onClose={() => setCalOpen(false)}
-                  />
-                )}
-              >
-                <Calendar
-                  value={weekStart}
-                  onPick={setWeekStart}
-                  onClose={() => setCalOpen(false)}
-                />
-              </CalendarGuard>
+              <Calendar
+                value={weekStart}
+                marks={dayMarks(data.dayClassifications)}
+                ariaLabel="Choose week start"
+                onPick={setWeekStart}
+                onClose={() => setCalOpen(false)}
+              />
             )}
           </div>
           <p className={hint}>Select the start of the week</p>
@@ -229,13 +211,13 @@ export default function WeeklyDtr({ employee, employees = [], data, onBack }) {
 }
 
 function DtrPaper({ report, dayCategories = [], onClassify }) {
-  const { person, start, end, rows, total } = report ?? {};
+  const { person, start, end, rows, total, overtime } = report ?? {};
   const tableRows = rows ?? Array.from({ length: WORK_DAYS }, () => null);
   const border = "border border-[#1B2328]";
   return (
     <div
       id="dtr-paper"
-      className="min-w-[460px] rounded-xl bg-[#FDEFEC] p-5 text-[#1B2328]"
+      className="min-w-[640px] rounded-xl bg-[#FDEFEC] p-5 text-[#1B2328]"
     >
       <h3 className="m-0 text-center font-display text-3xl font-bold uppercase">
         Daily time record
@@ -258,7 +240,7 @@ function DtrPaper({ report, dayCategories = [], onClassify }) {
       <table className="mt-3 w-full border-collapse text-center text-xs">
         <thead>
           <tr className="bg-[#D9D9D9] text-[10px] uppercase">
-            {["Day", "Date", "Day category", "AM In", "AM Out", "PM In", "PM Out", "Regular hours", "Edit"].map((h) => (
+            {["Day", "Date", "Day category", "AM In", "AM Out", "PM In", "PM Out", "Regular hours", "Overtime", "Edit"].map((h) => (
               <th key={h} className={`${border} py-1 ${h === "Edit" ? "no-print" : ""}`}>
                 {h}
               </th>
@@ -276,6 +258,7 @@ function DtrPaper({ report, dayCategories = [], onClassify }) {
               <td className={border}>{r?.pmIn}</td>
               <td className={border}>{r?.pmOut}</td>
               <td className={border}>{r?.hours}</td>
+              <td className={border}>{r?.overtime}</td>
               <td className={`${border} no-print`}>
                 {r?.iso && <select
                   aria-label={`Day classification for ${r.date}`}
@@ -292,10 +275,12 @@ function DtrPaper({ report, dayCategories = [], onClassify }) {
       </table>
 
       <div className="mt-3 flex justify-between text-[11px] font-bold uppercase">
-        <span>Total hours for the week: {report && `${total} hours`}</span>
+        <span>
+          Regular hours: {report && `${total}`}{report && ` · Overtime: ${overtime}`}
+        </span>
         <span>
           Days of attendance:{" "}
-          {report && `${rows.filter((r) => r.hours > 0).length}/${WORK_DAYS}`}
+          {report && `${rows.filter((r) => r.hours + r.overtime > 0).length}/${WORK_DAYS}`}
         </span>
       </div>
 
@@ -308,42 +293,5 @@ function DtrPaper({ report, dayCategories = [], onClassify }) {
         </div>
       </div>
     </div>
-  );
-}
-
-class CalendarGuard extends Component {
-  state = { error: null };
-  static getDerivedStateFromError(error) {
-    return { error };
-  }
-  render() {
-    return this.state.error
-      ? this.props.fallback(this.state.error)
-      : this.props.children;
-  }
-}
-
-function CalendarFallback({ error, value, onPick, onClose }) {
-  return (
-    <>
-      <div className="fixed inset-0 z-20" onClick={onClose} />
-      <div className="absolute left-0 z-30 mt-1 w-72 rounded-md border-2 border-ink bg-surface p-3 text-ink shadow-lg">
-        <input
-          type="date"
-          value={value}
-          onChange={(e) => {
-            onPick(e.target.value);
-            onClose();
-          }}
-          className={`${field} bg-surface`}
-        />
-        <p className="m-0 mt-2 text-[13px] text-bad">
-          Calendar error: {String(error?.message ?? error)}
-        </p>
-        <Button type="button" small className="mt-2" onClick={onClose}>
-          Close
-        </Button>
-      </div>
-    </>
   );
 }

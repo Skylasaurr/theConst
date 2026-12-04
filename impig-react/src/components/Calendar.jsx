@@ -4,7 +4,7 @@ const fromISO = (s) => new Date(s + "T00:00:00");
 const DAYS = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
 const pad = (n) => String(n).padStart(2, "0");
 
-export default function Calendar({ value, onPick, onClose, maxDate, ariaLabel = "Choose a date" }) {
+export default function Calendar({ value, onPick, onClose, maxDate, marks = {}, ariaLabel = "Choose a date" }) {
   const [shown, setShown] = useState(() =>
     value ? fromISO(value) : new Date(),
   );
@@ -82,6 +82,11 @@ export default function Calendar({ value, onPick, onClose, maxDate, ariaLabel = 
                 className={`h-9 cursor-pointer border border-line p-1 text-left align-top text-xs hover:bg-accent hover:text-accent-ink disabled:cursor-not-allowed disabled:opacity-35 ${iso === value ? "bg-accent font-bold text-accent-ink" : ""}`}
               >
                 {day}
+                {marks[iso] && (
+                  <span title={marks[iso].title} className="ml-1 rounded bg-warn/20 px-0.5 text-[9px] font-bold text-warn">
+                    {marks[iso].tag}
+                  </span>
+                )}
               </button>
             );
           })}

@@ -6,6 +6,7 @@ import { inputClass } from "./Field";
 import Modal from "./Modal";
 import Calendar from "./Calendar";
 import { fullName, isoDate } from "../utils/format";
+import { dayMarks } from "../constants/attendance";
 
 const STATUS_LABEL = { present: "Present", late: "Late", absent: "Absent" };
 const LATE_AFTER = 8 * 60 + 15;
@@ -102,7 +103,7 @@ export default function TimeClockTable({ data, notify }) {
             })}
             {rows.length === 0 && (
               <tr>
-                <td colSpan={5} className="text-center text-muted">
+                <td colSpan={6} className="text-center text-muted">
                   {employees.length === 0 ? "No time records today." : "No employees match your search."}
                 </td>
               </tr>
@@ -116,7 +117,7 @@ export default function TimeClockTable({ data, notify }) {
           <label className="block text-sm font-semibold">Attendance date
             <div className="relative">
               <button type="button" className={`${inputClass} mt-1 text-left`} onClick={()=>setDateOpen(!dateOpen)}>{form.date}</button>
-              {dateOpen&&<Calendar value={form.date} ariaLabel="Choose attendance date" onPick={loadCorrectionDate} onClose={()=>setDateOpen(false)} />}
+              {dateOpen&&<Calendar value={form.date} marks={dayMarks(data.dayClassifications)} maxDate={isoDate()} ariaLabel="Choose attendance date" onPick={loadCorrectionDate} onClose={()=>setDateOpen(false)} />}
             </div>
           </label>
           <label className="block text-sm font-semibold">Time in
