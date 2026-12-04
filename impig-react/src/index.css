@@ -21,6 +21,9 @@
 }
 
 body { background: var(--bg); color: var(--ink); font: 15px/1.45 var(--font-sans); margin: 0; }
+@media (min-width: 768px) and (max-width: 1535px) {
+  #root { width: 111.1111%; zoom: 0.9; }
+}
 input[type="date"], input[type="time"] {
   color-scheme: light;
   background-color: var(--surface);

@@ -145,9 +145,8 @@ export default function POS({ data, cart, user, notify }) {
         Record sales and take payments. You can see your own sales and request a void for the owner to approve.
       </p>
 
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
-        <div className="grid min-w-0 gap-4">
-          <Panel>
+      <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <Panel>
             <form onSubmit={submitCode}>
               <label htmlFor="pos-code" className="mb-1.5 block text-sm font-semibold">
                 Enter or Scan Product SKU
@@ -240,8 +239,21 @@ export default function POS({ data, cart, user, notify }) {
                 </Button>
               </div>
             )}
-          </Panel>
+        </Panel>
 
+        <div ref={saleRef} className="min-w-0">
+          <CartPanel
+            cart={cart}
+            products={products}
+            error={checkoutError}
+            busy={!!loading.modal}
+            onCheckout={checkout}
+            onClear={clearSale}
+            onNotify={notify}
+          />
+        </div>
+
+        <div className="min-w-0 lg:col-start-1">
           <MySalesPanel
             sales={mySales}
             pendingVoids={pendingVoids}
@@ -252,18 +264,6 @@ export default function POS({ data, cart, user, notify }) {
               setPaymentReference(sale.payment?.reference ?? "");
               setOtherPaymentName(sale.payment?.otherMethod ?? "");
             }}
-          />
-        </div>
-
-        <div ref={saleRef} className="lg:sticky lg:top-20">
-          <CartPanel
-            cart={cart}
-            products={products}
-            error={checkoutError}
-            busy={!!loading.modal}
-            onCheckout={checkout}
-            onClear={clearSale}
-            onNotify={notify}
           />
         </div>
       </div>
