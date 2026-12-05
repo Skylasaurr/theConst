@@ -35,10 +35,6 @@ if (process.env.DB_PORT) {
 if (process.env.JWT_SECRET) {
   report(process.env.JWT_SECRET.length >= 32, 'JWT_SECRET is at least 32 characters', 'Use a longer random value.')
 }
-if (process.env.DB_NAME && process.env.DB_NAME !== 'impig') {
-  report(false, `DB_NAME is "${process.env.DB_NAME}"`, 'The migration files use the database named impig.')
-}
-
 let conn
 try {
   conn = await mysql.createConnection({

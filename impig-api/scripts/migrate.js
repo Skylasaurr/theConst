@@ -20,6 +20,48 @@ if (!files.length) {
 }
 
 const host = process.env.DB_HOST
+const database = process.env.DB_NAME
+
+if (!host || !database) {
+  console.error('Set DB_HOST and DB_NAME in impig-api/.env before running migrations.')
+  process.exit(1)
+}
+if (!/^[A-Za-z0-9_$-]+$/.test(database)) {
+  console.error('DB_NAME contains unsupported characters. Use letters, numbers, underscores, dollar signs, or hyphens.')
+  process.exit(1)
+}
+
+const adminConnection = await mysql.createConnection({
+  host,
+  port: Number(process.env.DB_PORT ?? 3306),
+  user: process.env.DB_ADMIN_USER ?? process.env.DB_USER,
+  password: process.env.DB_ADMIN_PASSWORD ?? process.env.DB_PASSWORD,
+  ssl: sslOptionsFor(host),
+  multipleStatements: true,
+  charset: 'utf8mb4',
+})
+
+const escapedDatabase = `\`${database.replaceAll('`', '``')}\``
+if (!dryRun) {
+  await adminConnection.query(
+    `CREATE DATABASE IF NOT EXISTS ${escapedDatabase} CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`,
+  )
+  console.log(`database ${database} ready`)
+}
+if (dryRun) {
+  const [[databaseRow]] = await adminConnection.query(
+    'SELECT COUNT(*) AS n FROM information_schema.schemata WHERE schema_name = ?',
+    [database],
+  )
+  await adminConnection.end()
+  if (!databaseRow.n) {
+    for (const file of files) console.log(`would run ${file}`)
+    console.log(`${files.length} migration(s) pending. Database ${database} will be created.`)
+    process.exit(0)
+  }
+} else {
+  await adminConnection.end()
+}
 
 const conn = await mysql.createConnection({
   host,

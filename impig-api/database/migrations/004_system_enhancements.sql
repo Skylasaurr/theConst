@@ -30,8 +30,8 @@ DEALLOCATE PREPARE attendance_session_stmt;
 
 CREATE TABLE IF NOT EXISTS attendance_correction_audit (
   correction_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
-  attendance_id INT NOT NULL,
-  corrected_by INT NOT NULL,
+  attendance_id INT UNSIGNED NOT NULL,
+  corrected_by INT UNSIGNED NOT NULL,
   original_time_in TIME NULL,
   original_time_out TIME NULL,
   corrected_time_in TIME NULL,

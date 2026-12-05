@@ -16,8 +16,8 @@ DEALLOCATE PREPARE decision_reason_stmt;
 
 CREATE TABLE IF NOT EXISTS employee_request_history (
   history_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
-  request_id INT NOT NULL,
-  actor_user_id INT NOT NULL,
+  request_id INT UNSIGNED NOT NULL,
+  actor_user_id INT UNSIGNED NOT NULL,
   action VARCHAR(30) NOT NULL,
   old_status VARCHAR(30) NULL,
   new_status VARCHAR(30) NULL,

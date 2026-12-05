@@ -1,7 +1,7 @@
 CREATE TABLE IF NOT EXISTS sale_refund (
   refund_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
-  transaction_id INT NOT NULL,
-  processed_by INT NOT NULL,
+  transaction_id INT UNSIGNED NOT NULL,
+  processed_by INT UNSIGNED NOT NULL,
   amount DECIMAL(10,2) NOT NULL,
   payment_method VARCHAR(100) NOT NULL,
   payment_reference VARCHAR(100) NULL,

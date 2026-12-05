@@ -2,11 +2,10 @@
 
 ## Configure and run
 
-The API uses the existing MySQL schema (`product`, `category`, `employee_info`,
-`users`, `attendance`, `employee_request`, `business_transaction`,
-`order_details`, `cash_flow`, and their lookup tables). Configure `.env` from
-`.env.example`, then provision the schema and lookup rows through the approved
-database setup process before starting the API.
+The API uses the MySQL schema provisioned by `database/migrations/`.
+Configure `.env` from `.env.example`, set `DB_ADMIN_USER` and
+`DB_ADMIN_PASSWORD` for an account allowed to create databases and tables,
+then run `npm run migrate` before starting the API.
 
 `npm run migrate` applies reviewed, forward-only SQL files in
 `impig-api/database/migrations/`. The included migration adds a unique
@@ -14,9 +13,9 @@ product-code/name index and will fail if duplicate pairs need cleanup. Review
 and back up the database before applying it. Set `DB_ADMIN_USER` and
 `DB_ADMIN_PASSWORD` to a database account with permission to create the
 migration tracker and alter the product table; otherwise the migration command
-uses `DB_USER` and `DB_PASSWORD`. This project does not create the full
-business schema automatically; a fresh database must first be provisioned
-from an approved schema. `npm run accounts` creates only missing predefined
+uses `DB_USER` and `DB_PASSWORD`. The baseline migration creates the database when it is missing and creates
+the full business schema, lookup tables, and lookup rows. `npm run accounts`
+creates only missing predefined
 login accounts in one transaction; set a strong `SEED_PASSWORD` first.
 Existing accounts are never reset by default. To explicitly reset the
 predefined accounts' password hashes to the local `SEED_PASSWORD`, run

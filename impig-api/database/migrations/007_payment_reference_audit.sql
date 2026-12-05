@@ -1,7 +1,7 @@
 CREATE TABLE IF NOT EXISTS sale_payment_audit (
   audit_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
-  transaction_id INT NOT NULL,
-  changed_by INT NOT NULL,
+  transaction_id INT UNSIGNED NOT NULL,
+  changed_by INT UNSIGNED NOT NULL,
   old_method VARCHAR(100) NOT NULL,
   old_reference VARCHAR(100) NULL,
   old_other_method VARCHAR(100) NULL,
