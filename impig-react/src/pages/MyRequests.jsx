@@ -55,7 +55,6 @@ export default function MyRequests({
   requests = [],
   products = [],
   categories = [],
-  user,
   onCreate,
   onUpdate,
   onAppeal,
@@ -74,8 +73,7 @@ export default function MyRequests({
     if (initialRequest) setFormOpen(true);
   }, [initialRequest]);
 
-  const name = user?.name;
-  const mine = requests.filter((r) => name && r.by === name).sort((a, b) => sentTime(b) - sentTime(a));
+  const mine = requests.slice().sort((a, b) => sentTime(b) - sentTime(a));
 
   const count = (key) =>
     key === "all"

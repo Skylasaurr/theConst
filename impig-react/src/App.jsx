@@ -24,7 +24,8 @@ import { clearSession, currentUser, hasSession, logout as signOut } from "./serv
 const AttendancePage = lazy(() => import("./pages/AttendancePage"));
 
 export default function App() {
-  const [initialLoading, setInitialLoading] = useState(true);
+  const [initialLoading, setInitialLoading] = useState(() => !hasSession());
+  const [restoringSession, setRestoringSession] = useState(() => hasSession());
   const [initError, setInitError] = useState("");
   const [bootAttempt, setBootAttempt] = useState(0);
   const [loggedIn, setLoggedIn] = useState(false);
@@ -49,23 +50,35 @@ export default function App() {
   useEffect(() => {
     let active = true;
     setInitError("");
-    setInitialLoading(true);
-    const minimumDisplay = new Promise((resolve) => setTimeout(resolve, 2500));
-    const session = hasSession()
-      ? currentUser().then((account) => ({ account })).catch((error) => ({ error }))
-      : Promise.resolve({});
-    Promise.all([session, minimumDisplay]).then(([result]) => {
-      if (!active) return;
-      if (result.account) {
-        setSessionUser(result.account);
-        setLoggedIn(true);
-      } else if (result.error && hasSession()) {
-        setInitError(result.error.message);
-      } else if (result.error) {
-        clearSession();
-      }
-      setInitialLoading(false);
-    });
+    if (!hasSession()) {
+      setInitialLoading(true);
+      setRestoringSession(false);
+      const timer = setTimeout(() => {
+        if (active) setInitialLoading(false);
+      }, 2500);
+      return () => {
+        active = false;
+        clearTimeout(timer);
+      };
+    }
+
+    setInitialLoading(false);
+    setRestoringSession(true);
+    currentUser()
+      .then((account) => ({ account }))
+      .catch((error) => ({ error }))
+      .then((result) => {
+        if (!active) return;
+        if (result.account) {
+          setSessionUser(result.account);
+          setLoggedIn(true);
+        } else if (result.error && hasSession()) {
+          setInitError(result.error.message);
+        } else if (result.error) {
+          clearSession();
+        }
+        setRestoringSession(false);
+      });
     return () => { active = false; };
   }, [bootAttempt]);
 
@@ -182,7 +195,6 @@ export default function App() {
           requests={data.requests}
           products={data.products}
           categories={data.categories}
-          user={user}
           notify={setToast}
           onCreate={data.submitRequest}
           onUpdate={data.updateRequest}
@@ -214,6 +226,10 @@ export default function App() {
 
   if (initialLoading) {
     return <LoginPage loading onLogin={() => {}} />;
+  }
+
+  if (restoringSession) {
+    return <main className="min-h-dvh bg-[#edf2ef]" aria-busy="true" />;
   }
 
   if (!loggedIn && showAttendanceKiosk) {

@@ -37,11 +37,13 @@ export default function AdminLayout({
 
   // Screen readers and keyboard users: name the page in the tab title and move focus to its heading on navigation.
   const headingRef = useRef(null);
-  const firstRender = useRef(true);
+  const previousTitle = useRef(title);
   useEffect(() => {
     document.title = `${title} · IMPIG`;
-    if (firstRender.current) firstRender.current = false;
-    else headingRef.current?.focus({ preventScroll: true });
+    if (previousTitle.current !== title) {
+      headingRef.current?.focus({ preventScroll: true });
+      previousTitle.current = title;
+    }
   }, [title]);
 
   return (
