@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 
-const SIZE = { sm: 'w-[min(400px,calc(100vw-24px))]', md: 'w-[min(460px,calc(100vw-24px))]', lg: 'w-[min(640px,calc(100vw-24px))]' }
+const SIZE = { sm: 'w-[min(400px,100vw-1.5rem)]', md: 'w-[min(460px,100vw-1.5rem)]', lg: 'w-[min(640px,100vw-1.5rem)]' }
 
 export default function Modal({ open, title, subtitle, size = 'md', onClose, children }) {
   const ref = useRef(null)
@@ -16,7 +16,7 @@ export default function Modal({ open, title, subtitle, size = 'md', onClose, chi
       ref={ref}
       onClose={() => openRef.current && onClose()}
       onClick={(e) => e.target === ref.current && onClose()}
-      className={`m-auto max-h-[calc(100vh-24px)] ${SIZE[size]} overflow-y-auto rounded-lg border border-line bg-surface p-0 text-ink backdrop:bg-black/55`}
+      className={`m-auto max-h-[calc(100dvh-1.5rem)] ${SIZE[size]} overflow-y-auto rounded-lg border border-line bg-surface p-0 text-ink backdrop:bg-black/55`}
     >
       {open && (
         <div className="p-5">

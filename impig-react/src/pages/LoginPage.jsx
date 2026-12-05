@@ -52,69 +52,7 @@ export default function LoginPage({ onLogin, onAttendance, loading }) {
 
   if (loading) {
     return (
-      <div className="impig-loading relative flex min-h-screen items-center justify-center overflow-hidden bg-[#003b2b] text-white">
-        <style>{`
-          @keyframes bgZoom {
-            0% { transform: scale(1); }
-            100% { transform: scale(1.13); }
-          }
-
-          @keyframes progressMove {
-            0% { width: 0%; }
-            20% { width: 20%; }
-            50% { width: 55%; }
-            75% { width: 78%; }
-            100% { width: 100%; }
-          }
-
-          @keyframes logoFloat {
-            0%, 100% { transform: translateY(0); }
-            50% { transform: translateY(-10px); }
-          }
-
-          @keyframes fadeUp {
-            from { opacity: 0; transform: translateY(25px); }
-            to { opacity: 1; transform: translateY(0); }
-          }
-
-          @keyframes lightSweep {
-            0% { transform: translateX(-120%) skewX(-20deg); }
-            100% { transform: translateX(220%) skewX(-20deg); }
-          }
-
-          @keyframes glow {
-            0%, 100% { opacity: .35; }
-            50% { opacity: .8; }
-          }
-
-          .loading-bg {
-            animation: bgZoom 8s ease-in-out forwards;
-          }
-
-          .loading-logo {
-            animation: logoFloat 3s ease-in-out infinite, fadeUp 1s ease-out both;
-          }
-
-          .loading-title {
-            animation: fadeUp 1s .4s ease-out both;
-          }
-
-          .loading-progress {
-            animation: fadeUp 1s .8s ease-out both;
-          }
-
-          .loading-bar {
-            animation: progressMove 2.5s ease-in-out forwards;
-          }
-
-          .loading-light {
-            animation: lightSweep 4s ease-in-out infinite;
-          }
-
-          .loading-glow {
-            animation: glow 2.5s ease-in-out infinite;
-          }
-        `}</style>
+      <div className="relative flex min-h-dvh items-center justify-center overflow-hidden bg-[#003b2b] text-white">
 
         <div
           className="loading-bg absolute inset-0 bg-cover bg-center"
@@ -157,10 +95,10 @@ export default function LoginPage({ onLogin, onAttendance, loading }) {
   }
 
   return (
-    <main className="min-h-screen bg-[#edf2ef] p-1 md:h-screen md:overflow-hidden md:p-3">
-      <div className="grid min-h-[calc(100vh-8px)] overflow-hidden rounded-2xl bg-white shadow-xl md:h-[calc(100vh-24px)] md:min-h-0 md:grid-cols-[58%_42%]">
+    <main className="min-h-dvh bg-[#edf2ef] p-1 sm:p-3">
+      <div className="grid min-h-[calc(100dvh-0.5rem)] overflow-hidden rounded-2xl bg-white shadow-xl sm:min-h-[calc(100dvh-1.5rem)] lg:grid-cols-[58%_42%]">
         <section
-          className="relative flex min-h-[430px] flex-col justify-between overflow-hidden bg-cover bg-center p-8 text-white md:min-h-full md:p-12"
+          className="relative flex min-h-[22rem] flex-col justify-between overflow-hidden bg-cover bg-center p-6 text-white sm:p-8 lg:min-h-full lg:p-12"
           style={{ backgroundImage: `url(${bg})` }}
         >
           <div className="absolute inset-0 bg-gradient-to-r from-[#003d2b]/95 via-[#00452f]/75 to-[#003d2b]/20" />
@@ -170,20 +108,20 @@ export default function LoginPage({ onLogin, onAttendance, loading }) {
             <Logo />
           </div>
 
-          <div className="relative z-10 my-12 max-w-xl md:my-0">
+          <div className="relative z-10 my-10 max-w-xl lg:my-0">
             <div className="mb-7 h-1.5 w-20 rounded-full bg-[#ffab00]" />
 
-            <p className="mb-5 text-sm font-bold tracking-[0.25em] text-[#ffb300] md:text-base">
+            <p className="mb-5 text-xs font-bold tracking-[0.25em] text-[#ffb300] sm:text-sm">
               WORKFLOW MANAGEMENT SYSTEM
             </p>
 
-            <h2 className="text-5xl font-extrabold leading-tight md:text-6xl">
+            <h2 className="text-4xl font-extrabold leading-tight sm:text-5xl xl:text-6xl">
               Build Better.
               <br />
               <span className="text-[#ffb300]">Work Smarter.</span>
             </h2>
 
-            <p className="mt-7 max-w-lg text-base leading-8 text-white md:text-lg">
+            <p className="mt-6 max-w-lg text-base leading-7 text-white sm:text-lg">
               Manage construction supplies, employee records, attendance, and
               daily business operations in one system.
             </p>
@@ -196,25 +134,25 @@ export default function LoginPage({ onLogin, onAttendance, loading }) {
           </div>
         </section>
 
-        <section className="flex items-center justify-center bg-[#f8faf9] px-5 py-10 md:px-8 md:py-4 lg:px-12">
-          <div className="w-full max-w-md rounded-3xl border border-gray-100 bg-white px-7 py-8 shadow-lg md:px-5 md:py-[clamp(1.5rem,calc(22vh_-_7rem),5rem)]">
-            <div className="mb-7 text-center md:mb-3">
+        <section className="flex items-center justify-center bg-[#f8faf9] px-4 py-8 sm:px-8 lg:px-10">
+          <div className="w-full max-w-md rounded-3xl border border-gray-100 bg-white px-5 py-8 shadow-lg sm:px-7">
+            <div className="mb-6 text-center">
               <p className="text-sm font-bold uppercase tracking-widest text-green-800">
                 Welcome to IMPIG
               </p>
 
-              <h2 className="mt-2 text-3xl font-extrabold text-[#123c2b] md:mt-3 md:text-4xl">
+              <h2 className="mt-2 text-3xl font-extrabold text-[#123c2b] sm:text-4xl">
                 Welcome Back!
               </h2>
 
-              <p className="mt-2 text-base text-gray-500 md:mt-3">
+              <p className="mt-2 text-base text-gray-500">
                 Workflow Management System
               </p>
             </div>
 
             <form onSubmit={submit} className="space-y-3">
               <input
-                className="w-full rounded-xl border border-gray-200 bg-white px-5 py-4 text-gray-800 shadow-sm outline-none transition focus:border-green-700 focus:ring-2 focus:ring-green-700/20 md:py-3"
+                className="w-full rounded-xl border border-gray-200 bg-white px-5 py-3.5 text-gray-800 shadow-sm outline-none transition focus:border-green-700 focus:ring-2 focus:ring-green-700/20"
                 value={employeeId}
                 onChange={(e) => {
                   setEmployeeId(e.target.value);
@@ -228,7 +166,7 @@ export default function LoginPage({ onLogin, onAttendance, loading }) {
               <div className="relative">
                 <input
                   type={show ? "text" : "password"}
-                  className="w-full rounded-xl border border-gray-200 bg-white px-5 py-4 pr-20 text-gray-800 shadow-sm outline-none transition focus:border-green-700 focus:ring-2 focus:ring-green-700/20 md:py-3"
+                  className="w-full rounded-xl border border-gray-200 bg-white px-5 py-3.5 pr-20 text-gray-800 shadow-sm outline-none transition focus:border-green-700 focus:ring-2 focus:ring-green-700/20"
                   value={password}
                   onChange={(e) => {
                     setPassword(e.target.value);
@@ -260,13 +198,13 @@ export default function LoginPage({ onLogin, onAttendance, loading }) {
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full rounded-full bg-[#006333] px-5 py-4 font-bold text-white shadow-md transition hover:-translate-y-0.5 hover:bg-[#004d28] md:py-3"
+                className="w-full rounded-full bg-[#006333] px-5 py-3.5 font-bold text-white shadow-md transition hover:-translate-y-0.5 hover:bg-[#004d28]"
               >
                 {submitting ? "Signing In..." : "Sign In"}
               </button>
             </form>
 
-            <div className="mt-7 md:mt-3">
+            <div className="mt-5">
               <button
                 type="button"
                 onClick={onAttendance}
@@ -276,7 +214,7 @@ export default function LoginPage({ onLogin, onAttendance, loading }) {
               </button>
             </div>
 
-            <div className="mt-7 text-center md:mt-3">
+            <div className="mt-5 text-center">
               <p className="text-xs text-gray-400">
                 IMPIG Construction Supply
                 <span className="mx-2 text-orange-500">•</span>

@@ -48,11 +48,18 @@ Calendar pickers disable future dates and close when clicked or tapped outside.
 - `src/components/` — shared UI, employee/time-clock workflows, sales panels,
   and modals
 - `src/constants/` — role navigation and attendance/DTR calculations
+- `src/utils/`, `src/services/` — formatting/CSV helpers and API clients
 - `src/hooks/` — API-backed application data and loading state
 - `tests/attendance.test.mjs` — focused DTR and overtime calculation tests
 
 Run the focused DTR tests with:
 
 ```sh
-node --test tests/attendance.test.mjs
+npm test
 ```
+
+## Responsive layout
+
+The UI is mobile-first and uses Tailwind breakpoints: below `lg` (1024px) the sidebar becomes a slide-in
+drawer and two-column pages stack; wide tables scroll horizontally inside their own container rather
+than the page. Full-height screens use `dvh` units so mobile browser toolbars do not clip content.

@@ -3,6 +3,7 @@ import Panel from "../components/Panel";
 import Button from "../components/Button";
 import Icon from "../components/Icon";
 import KpiCard from "../components/KpiCard";
+import KpiGrid from "../components/KpiGrid";
 import BarList from "../components/BarList";
 import DataTable from "../components/DataTable";
 import StockBadge, { stockStatus } from "../components/StockBadge";
@@ -197,13 +198,13 @@ export default function InventoryReport({ data, notify, preparedBy }) {
         Inventory report · Prepared by {preparedBy} · {new Date().toLocaleDateString("en-PH")}
       </p>
 
-      <div className="grid overflow-hidden rounded-md border border-line bg-surface sm:grid-cols-2 xl:grid-cols-5">
+      <KpiGrid>
         <KpiCard label="Products" value={products.length} />
         <KpiCard label="Units in stock" value={units.toLocaleString()} />
         <KpiCard label="Stock value" value={peso(value)} />
         <KpiCard label="Low stock" value={counts.low} warn={counts.low > 0} />
         <KpiCard label="Out of stock" value={counts.out} warn={counts.out > 0} />
-      </div>
+      </KpiGrid>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel title="Needs restocking">

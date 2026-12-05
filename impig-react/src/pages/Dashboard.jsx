@@ -1,4 +1,5 @@
 import KpiCard from "../components/KpiCard";
+import KpiGrid from "../components/KpiGrid";
 import Panel from "../components/Panel";
 import SalesChart from "../components/SalesChart";
 import StockPanel from "../components/StockPanel";
@@ -7,13 +8,8 @@ import { peso, withinLastDays } from "../utils/format";
 import { salesByDay } from "../services/salesService";
 import CashierDashboard from "./CashierDashboard";
 
-const Kpis = ({ children }) => (
-  <div className="mb-4 grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] overflow-hidden rounded-md border border-line bg-surface">
-    {children}
-  </div>
-);
 const Cols = ({ children }) => (
-  <div className="grid items-start gap-4 lg:grid-cols-[3fr_2fr]">
+  <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
     {children}
   </div>
 );
@@ -33,7 +29,7 @@ export default function Dashboard({ role, user, data, onDecide, onPage }) {
   if (role === "owner")
     return (
       <>
-        <Kpis>
+        <KpiGrid className="mb-4">
           <KpiCard label="Sales today" value={peso(today.value)} />
           <KpiCard label="Sales, last 7 days" value={peso(week)} />
           <KpiCard label="Expenses, last 7 days" value={peso(weekExpenses)} />
@@ -42,7 +38,7 @@ export default function Dashboard({ role, user, data, onDecide, onPage }) {
             label="Staff clocked in"
             value={`${clocked} of ${employees.length}`}
           />
-        </Kpis>
+        </KpiGrid>
         <Cols>
           <Panel title="Sales, last 7 days">
             <SalesChart data={dailySales} />
@@ -63,11 +59,11 @@ export default function Dashboard({ role, user, data, onDecide, onPage }) {
   if (role === "inventory")
     return (
       <>
-        <Kpis>
+        <KpiGrid className="mb-4">
           <KpiCard label="Products" value={products.length} />
           <KpiCard label="Low stock" value={low - out} warn />
           <KpiCard label="Out of stock" value={out} warn />
-        </Kpis>
+        </KpiGrid>
         <StockPanel title="Restock soon" products={products} />
       </>
     );

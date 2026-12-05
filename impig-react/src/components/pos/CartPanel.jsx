@@ -58,7 +58,7 @@ export default function CartPanel({
             No items yet. Enter a product code or tap a product's cart button.
           </p>
         ) : (
-          <ul className="m-0 max-h-[38vh] list-none overflow-y-auto p-0">
+          <ul className="m-0 max-h-[38dvh] list-none overflow-y-auto p-0">
             {cart.items.map((item) => (
               <CartRow
                 key={item.productId}

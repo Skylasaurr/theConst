@@ -172,7 +172,7 @@ export default function MyRequests({
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search requests"
               aria-label="Search requests"
-              className={`${field} w-56`}
+              className={`${field} w-full sm:w-56`}
             />
             <Button variant="primary" onClick={() => setFormOpen(true)}>
               New request

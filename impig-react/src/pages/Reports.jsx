@@ -3,6 +3,7 @@ import Panel from "../components/Panel";
 import Button from "../components/Button";
 import Icon from "../components/Icon";
 import KpiCard from "../components/KpiCard";
+import KpiGrid from "../components/KpiGrid";
 import ReceiptModal from "../components/pos/ReceiptModal";
 import { peso, kpeso, daysAgo, withinLastDays } from "../utils/format";
 import { toCsv, downloadFile } from "../utils/csv";
@@ -83,12 +84,12 @@ export default function Reports({ data, notify }) {
         </div>
       </div>
 
-      <div className="grid overflow-hidden rounded-md border border-line bg-surface sm:grid-cols-2 xl:grid-cols-4">
+      <KpiGrid>
         <KpiCard label="Revenue" value={peso(revenue)} />
         <KpiCard label="Expenses" value={peso(expenses)} />
         <KpiCard label="Net profit" value={peso(revenue - expenses)} warn={revenue - expenses < 0} />
         <KpiCard label="Transactions" value={sales.length} />
-      </div>
+      </KpiGrid>
 
       <section className={card}>
         <h2 className="m-0 mb-1 font-display text-[22px] font-bold">Sales vs Expenses</h2>

@@ -8,5 +8,3 @@ dist/
 **/.env.*
 !.env.example
 !**/.env.example
-.gitignore-folder-backup/
-**/.gitignore-folder-backup/

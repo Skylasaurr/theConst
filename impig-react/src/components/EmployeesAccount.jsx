@@ -77,7 +77,7 @@ function EmployeeForm({ employee, employees, positions = [], onSubmit, onClose }
 
   return (
     <form onSubmit={submit} noValidate>
-      <div className="grid max-h-[60vh] gap-3 overflow-y-auto px-1 pb-1 sm:grid-cols-2">
+      <div className="grid max-h-[60dvh] gap-3 overflow-y-auto px-1 pb-1 sm:grid-cols-2">
         <Field label="First name" required error={errors.first}>
           <input className={inputClass} value={f.first} onChange={set("first")} placeholder="Enter first name" aria-invalid={!!errors.first} autoFocus />
         </Field>

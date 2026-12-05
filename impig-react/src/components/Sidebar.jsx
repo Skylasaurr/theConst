@@ -20,11 +20,8 @@ export default function Sidebar({
       <nav
         id="main-nav"
         aria-label="Main"
-        className={`fixed bottom-0 left-0 z-30 w-60 overflow-y-auto bg-steel p-3 text-steel-ink transition-transform lg:z-auto lg:w-[232px] lg:translate-x-0 ${open ? "translate-x-0" : "-translate-x-full"}`}
-        style={{
-          top: topOffset,
-          height: `calc(100vh - ${topOffset}px)`,
-        }}
+        className={`fixed bottom-0 left-0 z-30 w-[min(15rem,85vw)] overflow-y-auto bg-steel p-3 text-steel-ink transition-transform lg:z-auto lg:w-[232px] lg:translate-x-0 ${open ? "translate-x-0" : "-translate-x-full"}`}
+        style={{ top: topOffset }}
       >
         <div className="mb-3 ml-0.5 border-l-4 border-accent px-2.5 pt-1.5 pb-4">
           <b className="block font-display text-[28px] leading-none tracking-wide text-white">

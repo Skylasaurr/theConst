@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import Button from "../components/Button";
 import Icon from "../components/Icon";
 import KpiCard from "../components/KpiCard";
+import KpiGrid from "../components/KpiGrid";
 import Panel from "../components/Panel";
 import SalesChart from "../components/SalesChart";
 import StockBadge, { stockStatus } from "../components/StockBadge";
@@ -41,14 +42,14 @@ export default function CashierDashboard({ user, data, onPage }) {
         </Button>
       </div>
 
-      <div className="mb-4 grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] overflow-hidden rounded-md border border-line bg-surface">
+      <KpiGrid className="mb-4">
         <KpiCard label="Sales today" value={peso(today.value)} />
         <KpiCard label="Transactions today" value={today.count} />
         <KpiCard label="Items sold today" value={itemsToday} />
         <KpiCard label="Low-stock items" value={alerts.filter((p) => p.stock > 0).length} warn />
         <KpiCard label="Out of stock" value={alerts.filter((p) => p.stock <= 0).length} warn />
         <KpiCard label="Open requests" value={openRequests} />
-      </div>
+      </KpiGrid>
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="grid min-w-0 gap-4">

@@ -234,12 +234,11 @@ export default function AttendancePage({ onBack }) {
   };
 
   return (
-    <main
-      className="min-h-screen w-full bg-cover bg-center bg-fixed p-3 md:p-6"
-      style={{
-        backgroundImage: `url('${import.meta.env.BASE_URL}impig-attendance-background.png')`,
-      }}
-    >
+    <main className="min-h-dvh w-full p-3 md:p-6">
+      <div
+        className="fixed inset-0 bg-cover bg-center"
+        style={{ backgroundImage: `url('${import.meta.env.BASE_URL}impig-attendance-background.png')` }}
+      />
       <div className="fixed inset-0 bg-[#003e30]/75" />
 
       <div className="relative z-10 mx-auto max-w-7xl">
@@ -430,7 +429,7 @@ export default function AttendancePage({ onBack }) {
               </p>
             )}
 
-            <div className="max-h-[440px] space-y-3 overflow-y-auto pr-1">
+            <div className="max-h-[60dvh] space-y-3 lg:max-h-[440px] overflow-y-auto pr-1">
               {records.map((employee) => (
                 <div
                   key={employee.employeeNo}

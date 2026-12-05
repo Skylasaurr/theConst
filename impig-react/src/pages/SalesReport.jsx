@@ -4,6 +4,7 @@ import Button from "../components/Button";
 import Icon from "../components/Icon";
 import Modal from "../components/Modal";
 import KpiCard from "../components/KpiCard";
+import KpiGrid from "../components/KpiGrid";
 import BarList from "../components/BarList";
 import DataTable from "../components/DataTable";
 import SalesChart from "../components/SalesChart";
@@ -272,12 +273,12 @@ export default function SalesReport({ data, notify, cashierName }) {
         Sales report ({rangeName}) · Prepared by {cashierName}
       </p>
 
-      <div className="grid overflow-hidden rounded-md border border-line bg-surface sm:grid-cols-2 xl:grid-cols-4">
+      <KpiGrid>
         <KpiCard label="Total sales" value={peso(total)} />
         <KpiCard label="Transactions" value={sales.length} />
         <KpiCard label="Items sold" value={itemsSold.toLocaleString()} />
         <KpiCard label="Average sale" value={peso(average)} />
-      </div>
+      </KpiGrid>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel title={days === 1 ? "Sales, today" : "Sales, last 7 days"}>

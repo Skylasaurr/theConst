@@ -217,7 +217,7 @@ export default function POS({ data, cart, user, notify }) {
               </select>
             </div>
 
-            <div className="mt-4 max-h-[420px] overflow-y-auto pr-1 grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-3">
+            <div className="mt-4 max-h-[420px] overflow-y-auto pr-1 grid grid-cols-[repeat(auto-fill,minmax(min(100%,12rem),1fr))] gap-3">
               {matches.slice(0, visible).map((product) => (
                 <ProductCard
                   key={product.id}

@@ -49,7 +49,7 @@ export default function AdminLayout({
         />
       </div>
 
-      <div className="grid min-h-[calc(100vh-60px)] lg:grid-cols-[232px_1fr]">
+      <div className="grid min-h-dvh lg:grid-cols-[232px_minmax(0,1fr)]">
         <Sidebar
           items={items}
           page={page}
@@ -66,8 +66,8 @@ export default function AdminLayout({
               {title}
             </h1>
 
-            <div className="ml-auto text-right">
-              <div className="text-base text-muted sm:text-xl">
+            <div className="sm:ml-auto sm:text-right">
+              <div className="text-base text-muted sm:text-lg">
                 {user.name}, {user.pos}
               </div>
               <div className="text-sm text-muted">

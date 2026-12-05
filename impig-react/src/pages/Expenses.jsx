@@ -324,7 +324,7 @@ export default function Expenses({ data, notify, role, submittedBy }) {
             onChange={(e) => setQ(e.target.value)}
             placeholder="Search note, category, date"
             aria-label="Search transactions"
-            className={`${inputClass} w-56`}
+            className={`${inputClass} w-full sm:w-56`}
           />
 
           <select

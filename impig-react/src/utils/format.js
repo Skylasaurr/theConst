@@ -12,8 +12,6 @@ export const daysAgo = (n) => {
 export const withinLastDays = (iso, days) => iso >= daysAgo(days - 1) && iso <= isoDate()
 export const fullName = (e) => [e.first, e.middle, e.last].filter(Boolean).join(' ')
 
-export const receiptNumber = (n) => `R-${String(n).padStart(4, '0')}`
-
 export const shortDateTime = (iso) => {
   const d = new Date(iso)
   const date = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })

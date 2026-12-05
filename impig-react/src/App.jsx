@@ -194,7 +194,7 @@ export default function App() {
 
   if (initError) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[#edf2ef] p-6">
+      <main className="flex min-h-dvh items-center justify-center bg-[#edf2ef] p-4 sm:p-6">
         <section className="max-w-xl rounded-2xl bg-white p-8 text-gray-800 shadow-xl">
           <h1 className="m-0 text-xl font-bold text-red-700">Could not start the system</h1>
           <p role="alert" className="mt-3">{initError}</p>
@@ -237,7 +237,7 @@ export default function App() {
   }
   if (data.loadError) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[#edf2ef] p-6">
+      <main className="flex min-h-dvh items-center justify-center bg-[#edf2ef] p-4 sm:p-6">
         <section className="max-w-xl rounded-2xl bg-white p-8 shadow-xl">
           <h1 className="m-0 text-xl font-bold text-red-700">Could not load system data</h1>
           <p role="alert" className="mt-3 text-gray-700">{data.loadError}</p>
@@ -253,7 +253,7 @@ export default function App() {
       {data.actionError && (
         <div
           role="alert"
-          className={`fixed left-1/2 top-3 z-[100] -translate-x-1/2 rounded-lg bg-red-700 px-4 py-3 text-sm font-semibold text-white shadow-lg transition-opacity duration-500 ${
+          className={`fixed left-1/2 top-3 z-[100] w-max max-w-[calc(100vw-1.5rem)] -translate-x-1/2 rounded-lg bg-red-700 px-4 py-3 text-sm font-semibold text-white shadow-lg transition-opacity duration-500 ${
             actionErrorVisible ? "opacity-100" : "pointer-events-none opacity-0"
           }`}
         >
