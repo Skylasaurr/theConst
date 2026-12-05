@@ -5,7 +5,7 @@
 The API uses the MySQL schema provisioned by `database/migrations/`.
 Configure `.env` from `.env.example`, set `DB_ADMIN_USER` and
 `DB_ADMIN_PASSWORD` for an account allowed to create databases and tables,
-set a private `KIOSK_PIN` of at least 16 characters, then run `npm run migrate`
+set a private `KIOSK_KEY` of at least 16 characters, then run `npm run migrate`
 before starting the API.
 
 `npm run migrate` applies reviewed, forward-only SQL files in
@@ -38,7 +38,7 @@ self-signed certificate is accepted only when `DB_HOST` is explicitly
 trusted certificate.
 
 The attendance kiosk is available from the login screen and accepts an
-employee ID for time-in/time-out. It requires the private `KIOSK_PIN` access
+employee ID for time-in/time-out. It requires the private `KIOSK_KEY` access
 code and issues a one-hour kiosk session; failed unlock attempts are rate
 limited. Its daily log contains only active employees with a time-in record
 today, showing their names, IDs, and today's attendance times; it does not

@@ -23,7 +23,7 @@ The API is source code only and must be configured and deployed separately.
 
 The API can be deployed from the root `render.yaml` Blueprint. Set the
 requested database variables to the `impig` database on the intended TiDB
-cluster, and set `KIOSK_PIN` to a private access code of at least 16 characters. The attendance
+cluster, and set `KIOSK_KEY` to a private access code of at least 16 characters. The attendance
 kiosk requires that code and only issues a one-hour kiosk session; do not put
 the code in frontend build variables or source control. For schema setup,
 verify the Render database host and name first, then run `npm run migrate` from

@@ -76,7 +76,7 @@ const createSku = async (connection) => {
 };
 
 router.post("/attendance/kiosk/session", kioskPinLimit, route(async (req, res) => {
-  const expectedPin = process.env.KIOSK_PIN;
+  const expectedPin = process.env.KIOSK_KEY;
   if (!expectedPin || Buffer.byteLength(expectedPin) < 16)
     throw new HttpError(503, "Attendance kiosk access is not securely configured.");
 

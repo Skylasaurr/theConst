@@ -2,7 +2,7 @@ import 'dotenv/config'
 import mysql from 'mysql2/promise'
 import { sslOptionsFor } from '../src/dbConfig.js'
 
-const REQUIRED = ['DB_HOST', 'DB_USER', 'DB_PASSWORD', 'DB_NAME', 'JWT_SECRET', 'CLIENT_ORIGIN', 'KIOSK_PIN']
+const REQUIRED = ['DB_HOST', 'DB_USER', 'DB_PASSWORD', 'DB_NAME', 'JWT_SECRET', 'CLIENT_ORIGIN', 'KIOSK_KEY']
 const TABLES = [
   'unit', 'category', 'product', 'position', 'user_role', 'employee_info', 'users',
   'attendance_category', 'attendance', 'cash_flow_category', 'business_transaction',
@@ -35,8 +35,8 @@ if (process.env.DB_PORT) {
 if (process.env.JWT_SECRET) {
   report(process.env.JWT_SECRET.length >= 32, 'JWT_SECRET is at least 32 characters', 'Use a longer random value.')
 }
-if (process.env.KIOSK_PIN) {
-  report(Buffer.byteLength(process.env.KIOSK_PIN) >= 16, 'KIOSK_PIN is at least 16 characters', 'Use a longer private access code.')
+if (process.env.KIOSK_KEY) {
+  report(Buffer.byteLength(process.env.KIOSK_KEY) >= 16, 'KIOSK_KEY is at least 16 characters', 'Use a longer private access code.')
 }
 let conn
 try {

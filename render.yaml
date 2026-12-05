@@ -26,7 +26,7 @@ services:
         sync: false
       - key: DB_ADMIN_PASSWORD
         sync: false
-      - key: KIOSK_PIN
+      - key: KIOSK_KEY
         sync: false
       - key: JWT_SECRET
         generateValue: true
