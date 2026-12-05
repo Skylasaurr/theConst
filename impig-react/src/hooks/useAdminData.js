@@ -21,7 +21,7 @@ export default function useAdminData(enabled = false) {
   // Ledger history older than the bootstrap window, loaded on request and kept across reloads.
   const [older, setOlder] = useState({ rows: [], cursor: null, hasMore: null });
 
-  const refresh = useCallback(async (silent = false) => {
+  const refresh = useCallback(async (silent = true) => {
     if (!enabled) return;
     if (!silent) setLoading(true);
     setLoadError("");
@@ -39,7 +39,7 @@ export default function useAdminData(enabled = false) {
     setRows(empty);
     setOlder({ rows: [], cursor: null, hasMore: null });
     if (!enabled) return undefined;
-    void refresh();
+    void refresh(false);
     const controller = new AbortController();
     void subscribeToLiveUpdates(() => {
       void refresh(true);
