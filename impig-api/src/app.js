@@ -3,6 +3,7 @@ import cors from "cors";
 import helmet from "helmet";
 import { HttpError, route } from "./errors.js";
 import { pool } from "./db.js";
+import { publishDataUpdate } from "./lib/liveUpdates.js";
 import { allowedOrigins } from "./lib/session.js";
 import auth from "./routes/auth.js";
 import api from "./routes/index.js";
@@ -24,6 +25,16 @@ export function createApp() {
     }),
   );
   app.use("/api/auth", auth);
+  app.use("/api", (req, res, next) => {
+    const mutatingMethod = ["POST", "PUT", "PATCH", "DELETE"].includes(req.method);
+    const noDataChange = ["/attendance/kiosk/session", "/products/import/preview"].includes(req.path);
+    if (!mutatingMethod || noDataChange) return next();
+
+    res.once("finish", () => {
+      if (res.statusCode >= 200 && res.statusCode < 300) publishDataUpdate();
+    });
+    next();
+  });
   app.use("/api", api);
   app.use("/api/products/import", productImport);
 
