@@ -1,0 +1,32 @@
+services:
+  - type: web
+    name: impig-api
+    runtime: node
+    plan: free
+    rootDir: impig-api
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: CLIENT_ORIGIN
+        value: https://skylasaurr.github.io
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        value: "4000"
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_NAME
+        value: impig
+      - key: DB_ADMIN_USER
+        sync: false
+      - key: DB_ADMIN_PASSWORD
+        sync: false
+      - key: KIOSK_PIN
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true

@@ -6,16 +6,17 @@ const setToken = (token) => localStorage.setItem(TOKEN_KEY, token);
 export const clearToken = () => localStorage.removeItem(TOKEN_KEY);
 
 export async function api(path, options = {}) {
-  const headers = new Headers(options.headers || {});
-  const token = getToken();
+  const { authToken, ...requestOptions } = options;
+  const headers = new Headers(requestOptions.headers || {});
+  const token = authToken === undefined ? getToken() : authToken;
   if (token) headers.set("Authorization", `Bearer ${token}`);
-  if (options.body && !(options.body instanceof FormData)) headers.set("Content-Type", "application/json");
+  if (requestOptions.body && !(requestOptions.body instanceof FormData)) headers.set("Content-Type", "application/json");
   let response;
   try {
     response = await fetch(`${API_BASE}${path}`, {
-      ...options,
+      ...requestOptions,
       headers,
-      body: options.body && !(options.body instanceof FormData) ? JSON.stringify(options.body) : options.body,
+      body: requestOptions.body && !(requestOptions.body instanceof FormData) ? JSON.stringify(requestOptions.body) : requestOptions.body,
     });
   } catch {
     throw new Error("Cannot connect to the IMPIG API. Check the backend service and API URL.");

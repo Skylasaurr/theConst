@@ -9,6 +9,7 @@ import operations from "./routes/operations.js";
 import productImport from "./routes/productImport.js";
 
 const app = express();
+app.set("trust proxy", 1);
 app.use(helmet());
 const origins = (process.env.CLIENT_ORIGIN ?? "").split(",").map((s) => s.trim()).filter(Boolean);
 app.use(cors({ origin: origins.length ? origins : false }));

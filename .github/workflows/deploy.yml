@@ -34,8 +34,26 @@ jobs:
         working-directory: impig-react
         run: npm ci
 
+      - name: Verify API URL configuration
+        env:
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
+        run: |
+          if [ -z "$VITE_API_URL" ]; then
+            echo "::error::Set the repository variable VITE_API_URL to the deployed API base URL ending in /api."
+            exit 1
+          fi
+          case "$VITE_API_URL" in
+            https://*/api) ;;
+            *)
+              echo "::error::VITE_API_URL must be an HTTPS URL ending in /api."
+              exit 1
+              ;;
+          esac
+
       - name: Build React project
         working-directory: impig-react
+        env:
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
         run: npm run build
 
       - name: Upload production files

@@ -30,7 +30,8 @@ date pickers, and sales/transaction detail views.
 
 ## Attendance and DTR
 
-The attendance kiosk is available from the login screen. The scheduled shifts
+The attendance kiosk is available from the login screen and requires the
+private access code configured on the API. The scheduled shifts
 are 7:30–11:30 AM and 1:00–5:00 PM. Actual punches are retained, while regular
 DTR hours start no earlier than the scheduled shift start and stop at its end.
 A missing clock-out is marked as a missed punch; no time is fabricated.

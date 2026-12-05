@@ -37,6 +37,22 @@ export async function requireAuth(req, res, next) {
   }
 }
 
+export function requireKioskAuth(req, res, next) {
+  const header = req.headers.authorization ?? "";
+  const [scheme, token] = header.split(/\s+/, 2);
+  if (scheme?.toLowerCase() !== "bearer" || !token)
+    return next(new HttpError(401, "Kiosk session expired. Unlock the kiosk again."));
+
+  try {
+    const payload = jwt.verify(token, process.env.JWT_SECRET);
+    if (!payload || typeof payload !== "object" || payload.scope !== "attendance_kiosk")
+      throw new HttpError(401, "Kiosk session expired. Unlock the kiosk again.");
+  } catch {
+    return next(new HttpError(401, "Kiosk session expired. Unlock the kiosk again."));
+  }
+  next();
+}
+
 export const requireRole =
   (...roles) =>
   (req, res, next) =>

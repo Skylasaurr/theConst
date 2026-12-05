@@ -1,10 +1,11 @@
 import { Router } from "express";
-import { randomBytes } from "node:crypto";
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import bcrypt from "bcryptjs";
 import rateLimit from "express-rate-limit";
+import jwt from "jsonwebtoken";
 import { pool, withTransaction } from "../db.js";
 import { HttpError, route } from "../errors.js";
-import { requireAuth, requireRole } from "../middleware/auth.js";
+import { requireAuth, requireKioskAuth, requireRole } from "../middleware/auth.js";
 import { aggregateSaleQuantities } from "../services/saleValidation.js";
 import { attendanceSessionAt, validateClockIn } from "../services/attendanceValidation.js";
 
@@ -14,6 +15,12 @@ const inventory = requireRole("owner", "inventory");
 const attendanceKioskLimit = rateLimit({
   windowMs: 60 * 1000,
   limit: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+const kioskPinLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
   standardHeaders: true,
   legacyHeaders: false,
 });
@@ -68,7 +75,21 @@ const createSku = async (connection) => {
   throw new HttpError(500,"Could not generate an unused product SKU.");
 };
 
-router.get("/attendance/kiosk", attendanceKioskLimit, route(async (req, res) => {
+router.post("/attendance/kiosk/session", kioskPinLimit, route(async (req, res) => {
+  const expectedPin = process.env.KIOSK_PIN;
+  if (!expectedPin || Buffer.byteLength(expectedPin) < 16)
+    throw new HttpError(503, "Attendance kiosk access is not securely configured.");
+
+  const expected = Buffer.from(expectedPin);
+  const provided = Buffer.from(String(req.body?.pin ?? ""));
+  if (expected.length !== provided.length || !timingSafeEqual(expected, provided))
+    throw new HttpError(401, "Invalid kiosk access code.");
+
+  const token = jwt.sign({ scope: "attendance_kiosk" }, process.env.JWT_SECRET, { expiresIn: "1h" });
+  res.json({ token });
+}));
+
+router.get("/attendance/kiosk", requireKioskAuth, attendanceKioskLimit, route(async (req, res) => {
   const [rows] = await pool.query(
     "SELECT e.employee_id,e.first_name,e.middle_name,e.last_name,a.session,a.time_in,a.time_out FROM employee_info e JOIN attendance a ON a.employee_id=e.employee_id AND a.attendance_date=CURRENT_DATE() WHERE e.employment_status='Active' AND a.time_in IS NOT NULL ORDER BY a.time_in DESC,e.first_name,e.last_name",
   );
@@ -87,7 +108,7 @@ router.get("/attendance/kiosk", attendanceKioskLimit, route(async (req, res) => 
   res.json([...grouped.values()]);
 }));
 
-router.post("/attendance/kiosk", attendanceKioskLimit, route(async (req, res) => {
+router.post("/attendance/kiosk", requireKioskAuth, attendanceKioskLimit, route(async (req, res) => {
   const match = /^E-(\d+)$/i.exec(String(req.body?.employeeNo ?? "").trim());
   const employeeId = Number(match?.[1]);
   if (!match || !Number.isSafeInteger(employeeId) || employeeId < 1)

@@ -5,6 +5,10 @@ import { api } from "../services/apiClient";
 
 export default function AttendancePage({ onBack }) {
   const [employeeId, setEmployeeId] = useState("");
+  const [kioskPin, setKioskPin] = useState("");
+  const [kioskToken, setKioskToken] = useState("");
+  const [unlocking, setUnlocking] = useState(false);
+  const [accessError, setAccessError] = useState("");
   const [currentTime, setCurrentTime] = useState(new Date());
   const [scanning, setScanning] = useState(false);
   const [cameraStarting, setCameraStarting] = useState(false);
@@ -28,11 +32,12 @@ export default function AttendancePage({ onBack }) {
   }, []);
 
   useEffect(() => {
+    if (!kioskToken) return undefined;
     let active = true;
     let timer;
     const refreshRecords = async () => {
       try {
-        const rows = await api("/attendance/kiosk");
+        const rows = await api("/attendance/kiosk", { authToken: kioskToken });
         if (active) {
           setRecords(rows);
           setRecordsError("");
@@ -57,7 +62,7 @@ export default function AttendancePage({ onBack }) {
       active = false;
       clearTimeout(timer);
     };
-  }, []);
+  }, [kioskToken]);
 
   useEffect(() => {
     return () => {
@@ -84,6 +89,7 @@ export default function AttendancePage({ onBack }) {
       const result = await api("/attendance/kiosk", {
         method: "POST",
         body: { employeeNo },
+        authToken: kioskToken,
       });
       setFeedback({ type: "success", result });
       setRecords((current) => {
@@ -120,6 +126,25 @@ export default function AttendancePage({ onBack }) {
   const submitAttendance = (e) => {
     e.preventDefault();
     void processAttendance(employeeId);
+  };
+
+  const unlockKiosk = async (e) => {
+    e.preventDefault();
+    setUnlocking(true);
+    setAccessError("");
+    try {
+      const session = await api("/attendance/kiosk/session", {
+        method: "POST",
+        body: { pin: kioskPin },
+        authToken: "",
+      });
+      setKioskToken(session.token);
+      setKioskPin("");
+    } catch (error) {
+      setAccessError(error.message);
+    } finally {
+      setUnlocking(false);
+    }
   };
 
   const startScanner = async () => {
@@ -232,6 +257,58 @@ export default function AttendancePage({ onBack }) {
 
     setScanning(false);
   };
+
+  if (!kioskToken) {
+    return (
+      <main className="flex min-h-dvh items-center justify-center bg-[#003e30] p-4">
+        <section className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl md:p-8">
+          <p className="mb-1 text-sm font-bold tracking-[0.2em] text-amber-600">
+            IMPIG CONSTRUCTION SUPPLY
+          </p>
+          <h1 className="mb-2 text-2xl font-extrabold text-[#123d30]">Attendance kiosk</h1>
+          <p className="mb-6 text-sm text-gray-600">
+            Enter the kiosk access code provided by your administrator.
+          </p>
+          <form onSubmit={unlockKiosk}>
+            <label htmlFor="kiosk-access-code" className="mb-2 block text-sm font-bold text-gray-700">
+              Kiosk access code
+            </label>
+            <input
+              id="kiosk-access-code"
+              type="password"
+              value={kioskPin}
+              onChange={(e) => {
+                setKioskPin(e.target.value);
+                setAccessError("");
+              }}
+              autoComplete="current-password"
+              required
+              className="w-full rounded-lg border border-gray-300 px-4 py-3 text-gray-800 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200"
+            />
+            {accessError && (
+              <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">
+                {accessError}
+              </p>
+            )}
+            <button
+              type="submit"
+              disabled={unlocking || !kioskPin}
+              className="mt-4 w-full rounded-lg bg-amber-500 px-4 py-3 font-bold text-gray-950 hover:bg-amber-400 disabled:cursor-wait disabled:opacity-60"
+            >
+              {unlocking ? "Unlocking..." : "Unlock kiosk"}
+            </button>
+          </form>
+          <button
+            type="button"
+            onClick={onBack}
+            className="mt-3 w-full rounded-lg border border-gray-300 px-4 py-3 font-semibold text-gray-700 hover:bg-gray-50"
+          >
+            Back to login
+          </button>
+        </section>
+      </main>
+    );
+  }
 
   return (
     <main className="min-h-dvh w-full p-3 md:p-6">
