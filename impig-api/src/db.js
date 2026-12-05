@@ -17,6 +17,14 @@ export const pool = mysql.createPool({
   timezone: "+08:00",
 });
 
+pool.on("connection", (connection) => {
+  connection.query("SET time_zone = '+08:00'", (error) => {
+    if (!error) return;
+    console.error("Could not set database session time zone to +08:00:", error);
+    connection.destroy();
+  });
+});
+
 export async function withTransaction(work) {
   const conn = await pool.getConnection();
   try {
