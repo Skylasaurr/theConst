@@ -64,3 +64,14 @@ npm test
 The UI is mobile-first and uses Tailwind breakpoints: below `lg` (1024px) the sidebar becomes a slide-in
 drawer and two-column pages stack; wide tables scroll horizontally inside their own container rather
 than the page. Full-height screens use `dvh` units so mobile browser toolbars do not clip content.
+
+## Navigation and sign-in
+
+Pages use hash URLs (`#/inv`, `#/exp`, ...). Back/forward, refresh, bookmarks and opening a link in a new tab all
+work, a link to a page you may not open falls back to the dashboard, and a deep link survives signing in
+(`src/hooks/useHashRoute.js`). Hash URLs need no server rewrite rules, so they work on GitHub Pages.
+
+Sign-in follows the API's `AUTH_MODE`: with `cookie` the session lives in an httpOnly cookie that scripts cannot
+read; with `token` (needed when the site and API are on different domains) the token is kept in `localStorage`.
+The app handles both without configuration. The dashboard loads the last 90 days of sales and cash flow;
+Expenses has a "Load older transactions" button for earlier history.

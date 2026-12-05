@@ -1,6 +1,7 @@
 import jwt from "jsonwebtoken";
 import { HttpError } from "../errors.js";
 import { pool } from "../db.js";
+import { SESSION_COOKIE, allowedOrigins, readCookie } from "../lib/session.js";
 
 export const ROLE_KEYS = {
   Administrator: "owner",
@@ -8,13 +9,26 @@ export const ROLE_KEYS = {
   "Inventory Staff": "inventory",
 };
 
+const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+
+/** Finds the session token: Bearer header first, otherwise the httpOnly cookie. */
+function credentialsFrom(req) {
+  const [scheme, bearer] = (req.headers.authorization ?? "").split(/\s+/, 2);
+  if (scheme?.toLowerCase() === "bearer" && bearer) return { token: bearer, viaCookie: false };
+  const cookie = readCookie(req, SESSION_COOKIE);
+  return cookie ? { token: cookie, viaCookie: true } : null;
+}
+
 export async function requireAuth(req, res, next) {
-  const header = req.headers.authorization ?? "";
-  const [scheme, token] = header.split(/\s+/, 2);
-  if (scheme?.toLowerCase() !== "bearer" || !token)
-    return next(new HttpError(401, "Please log in again."));
+  const credentials = credentialsFrom(req);
+  if (!credentials) return next(new HttpError(401, "Please log in again."));
+
+  // Cookies are sent automatically by browsers, so state-changing requests must come from our own site (CSRF defence).
+  if (credentials.viaCookie && !SAFE_METHODS.has(req.method) && !allowedOrigins().includes(req.headers.origin ?? ""))
+    return next(new HttpError(403, "Request origin is not allowed."));
+
   try {
-    req.user = jwt.verify(token, process.env.JWT_SECRET);
+    req.user = jwt.verify(credentials.token, process.env.JWT_SECRET);
   } catch {
     return next(new HttpError(401, "Please log in again."));
   }

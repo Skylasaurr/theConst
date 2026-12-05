@@ -1,8 +1,8 @@
 import { PAYMENT_METHODS } from '../constants/sales'
 import { daysAgo, peso, pluralUnit } from '../utils/format'
+import { roundMoney, sumMoney, toCents } from '../utils/money'
 
-const toCents = (n) => Math.round(Number(n) * 100)
-export const roundMoney = (n) => toCents(n) / 100
+export { roundMoney }
 
 export const salesByDay = (sales, days = 7) =>
   Array.from({ length: days }, (_, i) => {
@@ -10,7 +10,7 @@ export const salesByDay = (sales, days = 7) =>
     const day = sales.filter((s) => s.date === date)
     return {
       label: new Date(`${date}T00:00:00`).toLocaleDateString('en-PH', { weekday: 'short' }),
-      value: day.reduce((t, s) => t + s.total, 0),
+      value: sumMoney(day, (s) => s.total),
       count: day.length,
     }
   })

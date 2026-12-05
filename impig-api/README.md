@@ -52,5 +52,32 @@ end are rejected. Early clock-ins and clock-outs retain their actual times;
 missing clock-outs are not fabricated. Regular-hour caps, missed-punch display,
 and optional per-shift overtime approval are handled by the frontend DTR.
 
+## Authentication and hosting
+
+`AUTH_MODE` chooses how a signed-in browser proves who it is:
+
+- `cookie` (default): login sets an httpOnly `impig_session` cookie. Page scripts can never read it, so an
+  injected script cannot steal the session. Cookie requests that change data must come from an origin listed
+  in `CLIENT_ORIGIN` (CSRF protection). Use this on localhost and whenever the website and API share one
+  registrable domain, for example `app.example.com` and `api.example.com`.
+- `token`: login returns a token that the website keeps and sends as a Bearer header. Use this when the website
+  and API are on different sites (GitHub Pages + Render), because Safari/iOS blocks cross-site cookies and
+  `COOKIE_SAMESITE=none` would not sign those users in. `render.yaml` ships with `token` for this reason.
+
+Both modes check on every request that the account is still active and still has the same role, and
+`POST /api/auth/logout` clears the cookie.
+
+## Code layout
+
+`src/routes/index.js` mounts one router per area (kiosk, bootstrap, products, employees, attendance, requests,
+cash flow, sales). Business rules live in `src/services/` (for example `salesService.js` and
+`requestApproval.js`), shared helpers in `src/lib/`. Money is calculated in whole centavos
+(`src/lib/money.js`) so totals are exact. Sales lock product rows in ascending id order and re-check stock on the
+update, so concurrent sales cannot oversell or deadlock.
+
+`GET /api/bootstrap` returns the last 90 days of sales, cash flow and decided requests (pending requests are
+always included). Older ledger history is paged with `GET /api/cash-flow?before=YYYY-MM-DD[&beforeId=n]`.
+Tests in `tests/` run the real Express app against an in-memory fake database, so `npm test` needs no MySQL.
+
 Set the React build variable `VITE_API_URL` to the API base URL (including
 `/api`); it defaults to `http://localhost:3001/api`.

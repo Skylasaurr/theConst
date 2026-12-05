@@ -24,6 +24,10 @@ html { -webkit-text-size-adjust: 100%; }
 body { background: var(--bg); color: var(--ink); font: 15px/1.45 var(--font-sans); margin: 0; }
 img, video, canvas { max-width: 100%; }
 
+/* Grid children may shrink below their content width. Without this, a wide table or chart stretches its card
+   (and the whole page) sideways instead of scrolling inside its own container. :where() keeps specificity at zero. */
+main :where(.grid) > * { min-width: 0; }
+
 /* Laptop-size screens: slightly tighter density (replaces the old #root zoom hack,
    which broke fixed positioning, 100vh layouts and horizontal overflow). */
 @media (min-width: 768px) and (max-width: 1535px) {

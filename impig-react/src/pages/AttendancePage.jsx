@@ -147,6 +147,8 @@ export default function AttendancePage({ onBack }) {
     }
   };
 
+  const showError = (message) => setFeedback({ type: "error", message });
+
   const startScanner = async () => {
     if (cameraStarting || scanning) return;
 
@@ -177,7 +179,7 @@ export default function AttendancePage({ onBack }) {
       permissionStream = null;
 
       if (!selectedCamera) {
-        notify("No camera found. Please check your camera connection.");
+        showError("No camera found. Please check your camera connection.");
         return;
       }
 
@@ -226,11 +228,11 @@ export default function AttendancePage({ onBack }) {
       console.error("Camera error:", error);
 
       if (error.name === "NotAllowedError") {
-        notify(
+        showError(
           "Camera access denied. Please allow camera access in your browser."
         );
       } else {
-        notify("Camera could not start. Please check your camera.");
+        showError("Camera could not start. Please check your camera.");
       }
     } finally {
       if (permissionStream) {

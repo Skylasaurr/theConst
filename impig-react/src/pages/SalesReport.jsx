@@ -9,6 +9,7 @@ import BarList from "../components/BarList";
 import DataTable from "../components/DataTable";
 import SalesChart from "../components/SalesChart";
 import { peso, daysAgo, withinLastDays } from "../utils/format";
+import { sumMoney } from "../utils/money";
 import { toCsv, downloadFile } from "../utils/csv";
 import { newestFirst } from "../services/salesService";
 import { PRINT_CSS } from "../constants/print";
@@ -46,7 +47,7 @@ export default function SalesReport({ data, notify, cashierName }) {
     [days, salesRecords],
   );
 
-  const total = sales.reduce((t, s) => t + s.total, 0);
+  const total = sumMoney(sales, (s) => s.total);
   const itemsSold = sales.reduce((t, s) => t + itemCount(s), 0);
   const average = sales.length ? total / sales.length : 0;
 
@@ -56,9 +57,10 @@ export default function SalesReport({ data, notify, cashierName }) {
       const date = daysAgo(span - 1 - i);
       return {
         label: dayLabel(date),
-        value: salesRecords
-          .filter((s) => s.date === date)
-          .reduce((t, s) => t + s.total, 0),
+        value: sumMoney(
+          salesRecords.filter((s) => s.date === date),
+          (s) => s.total,
+        ),
       };
     });
   }, [days, salesRecords]);

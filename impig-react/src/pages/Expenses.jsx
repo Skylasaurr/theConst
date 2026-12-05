@@ -6,6 +6,7 @@ import ConfirmDialog from "../components/ConfirmDialog";
 import Icon from "../components/Icon";
 import Calendar from "../components/Calendar";
 import { peso, isoDate, daysAgo } from "../utils/format";
+import { roundMoney, sumMoney } from "../utils/money";
 
 const CATEGORIES = {
   "Cash in": ["Sales", "Repayment", "Other"],
@@ -23,7 +24,7 @@ const ALL_CATEGORIES = [...new Set(Object.values(CATEGORIES).flat())];
 const card = "rounded-lg border border-line bg-surface p-4";
 
 const sum = (rows, type) =>
-  rows.filter((t) => t.type === type).reduce((s, t) => s + t.amount, 0);
+  sumMoney(rows.filter((t) => t.type === type), (t) => t.amount);
 
 function DatePicker({ value, onChange }) {
   const [open, setOpen] = useState(false);
@@ -201,8 +202,8 @@ export default function Expenses({ data, notify, role, submittedBy }) {
   const stats = [
     ["Cash in today", peso(sum(todays, "Cash in"))],
     ["Cash out today", peso(sum(todays, "Cash out"))],
-    ["Net today", peso(sum(todays, "Cash in") - sum(todays, "Cash out"))],
-    ["Net, last 7 days", peso(last7.reduce((s, d) => s + d.in - d.out, 0))],
+    ["Net today", peso(roundMoney(sum(todays, "Cash in") - sum(todays, "Cash out")))],
+    ["Net, last 7 days", peso(sumMoney(last7, (d) => roundMoney(d.in - d.out)))],
   ];
 
   const rows = [...transactions]
@@ -270,20 +271,24 @@ export default function Expenses({ data, notify, role, submittedBy }) {
             </span>
           </div>
 
-          <div className="flex h-52 items-end justify-around gap-2 border-b border-line px-2">
+          <div
+            role="img"
+            aria-label={`Cash flow, last 7 days. ${last7.map((d) => `${d.label}: in ${peso(d.in)}, out ${peso(d.out)}`).join("; ")}`}
+            className="flex h-52 items-end justify-around gap-2 border-b border-line px-2"
+          >
             {last7.map((day) => (
               <div
                 key={day.date}
-                className="flex h-full flex-1 items-end justify-center gap-1"
+                className="flex h-full min-w-0 flex-1 items-end justify-center gap-1"
               >
                 <div
-                  className="w-7 max-w-[40%] rounded-t-md bg-ok"
+                  className="w-7 min-w-0 max-w-[40%] rounded-t-md bg-ok"
                   style={{ height: `${(day.in / maxBar) * 90}%` }}
                   title={`${day.date} cash in: ${peso(day.in)}`}
                 />
 
                 <div
-                  className="w-7 max-w-[40%] rounded-t-md bg-accent"
+                  className="w-7 min-w-0 max-w-[40%] rounded-t-md bg-accent"
                   style={{ height: `${(day.out / maxBar) * 90}%` }}
                   title={`${day.date} cash out: ${peso(day.out)}`}
                 />
@@ -446,6 +451,12 @@ export default function Expenses({ data, notify, role, submittedBy }) {
             </tbody>
           </table>
         </div>
+        {data.hasOlderTransactions && (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line p-3 text-sm text-muted">
+            <span>Showing activity since {data.historySince}.</span>
+            <Button small onClick={data.loadOlderTransactions}>Load older transactions</Button>
+          </div>
+        )}
       </section>
 
       <Modal

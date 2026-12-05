@@ -159,6 +159,7 @@ export default function LoginPage({ onLogin, onAttendance, loading }) {
                   setError("");
                 }}
                 placeholder="Employee ID or username"
+                aria-label="Employee ID or username"
                 autoComplete="username"
                 required
               />
@@ -173,6 +174,7 @@ export default function LoginPage({ onLogin, onAttendance, loading }) {
                     setError("");
                   }}
                   placeholder="Enter your password"
+                  aria-label="Password"
                   autoComplete="current-password"
                   required
                 />
@@ -180,6 +182,8 @@ export default function LoginPage({ onLogin, onAttendance, loading }) {
                 <button
                   type="button"
                   onClick={() => setShow(!show)}
+                  aria-label={show ? "Hide password" : "Show password"}
+                  aria-pressed={show}
                   className="absolute right-4 top-1/2 -translate-y-1/2 text-sm font-semibold text-green-800"
                 >
                   {show ? "Hide" : "Show"}
@@ -215,7 +219,7 @@ export default function LoginPage({ onLogin, onAttendance, loading }) {
             </div>
 
             <div className="mt-5 text-center">
-              <p className="text-xs text-gray-400">
+              <p className="text-xs text-gray-500">
                 IMPIG Construction Supply
                 <span className="mx-2 text-orange-500">•</span>
                 Workflow Management System

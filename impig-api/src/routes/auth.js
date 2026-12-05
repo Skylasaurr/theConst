@@ -1,10 +1,10 @@
 import { Router } from "express";
 import bcrypt from "bcryptjs";
-import jwt from "jsonwebtoken";
 import rateLimit from "express-rate-limit";
 import { pool } from "../db.js";
 import { HttpError, route } from "../errors.js";
 import { requireAuth, ROLE_KEYS } from "../middleware/auth.js";
+import { authMode, clearSessionCookie, setSessionCookie, signSession } from "../lib/session.js";
 
 const router = Router();
 
@@ -54,19 +54,19 @@ router.post(
 
     const user = publicUser(row);
     if (!user.role) throw new HttpError(403, "This account does not have an application role.");
-    const token = jwt.sign(
-      {
-        userId: user.userId,
-        employeeId: user.employeeId,
-        name: user.name,
-        role: user.role,
-      },
-      process.env.JWT_SECRET,
-      { expiresIn: "8h" },
-    );
+    const token = signSession(user);
+    if (authMode() === "cookie") {
+      setSessionCookie(res, token);
+      return res.json({ user });
+    }
     res.json({ token, user });
   }),
 );
+
+router.post("/logout", (req, res) => {
+  clearSessionCookie(res);
+  res.json({ ok: true });
+});
 
 router.get(
   "/me",

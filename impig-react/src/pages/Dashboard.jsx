@@ -5,6 +5,7 @@ import SalesChart from "../components/SalesChart";
 import StockPanel from "../components/StockPanel";
 import RequestsPanel from "../components/RequestsPanel";
 import { peso, withinLastDays } from "../utils/format";
+import { sumMoney } from "../utils/money";
 import { salesByDay } from "../services/salesService";
 import CashierDashboard from "./CashierDashboard";
 
@@ -19,11 +20,12 @@ export default function Dashboard({ role, user, data, onDecide, onPage }) {
   const low = products.filter((p) => p.stock <= p.min).length;
   const out = products.filter((p) => p.stock <= 0).length;
   const clocked = employees.filter((e) => attendance[e.id]?.am?.timeIn || attendance[e.id]?.pm?.timeIn).length;
-  const weekExpenses = transactions
-    .filter((t) => t.type === "Cash out" && withinLastDays(t.date, 7))
-    .reduce((sum, t) => sum + t.amount, 0);
+  const weekExpenses = sumMoney(
+    transactions.filter((t) => t.type === "Cash out" && withinLastDays(t.date, 7)),
+    (t) => t.amount,
+  );
   const dailySales = salesByDay(sales);
-  const week = dailySales.reduce((t, d) => t + d.value, 0);
+  const week = sumMoney(dailySales, (d) => d.value);
   const today = dailySales[dailySales.length - 1];
 
   if (role === "owner")

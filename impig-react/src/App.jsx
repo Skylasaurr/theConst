@@ -18,7 +18,8 @@ import useAdminData from "./hooks/useAdminData";
 import usePosCart from "./hooks/usePosCart";
 import { fullName } from "./utils/format";
 import { NAV, ROLES } from "./constants/navigation";
-import { clearToken, currentUser, getToken } from "./services/apiClient";
+import useHashRoute from "./hooks/useHashRoute";
+import { clearSession, currentUser, hasSession, logout as signOut } from "./services/apiClient";
 
 const AttendancePage = lazy(() => import("./pages/AttendancePage"));
 
@@ -30,7 +31,8 @@ export default function App() {
   const [showAttendanceKiosk, setShowAttendanceKiosk] = useState(false);
   const [sessionUser, setSessionUser] = useState(null);
   const role = sessionUser?.role;
-  const [page, setPage] = useState("dash");
+  const items = role ? (NAV[role] ?? []) : [];
+  const { page, navigate, resetRoute } = useHashRoute(items.map(([id]) => id).filter((id) => id !== "out"));
   const [requestPrefill, setRequestPrefill] = useState(null);
   const [toast, setToast] = useState("");
   const [actionErrorVisible, setActionErrorVisible] = useState(false);
@@ -49,7 +51,7 @@ export default function App() {
     setInitError("");
     setInitialLoading(true);
     const minimumDisplay = new Promise((resolve) => setTimeout(resolve, 2500));
-    const session = getToken()
+    const session = hasSession()
       ? currentUser().then((account) => ({ account })).catch((error) => ({ error }))
       : Promise.resolve({});
     Promise.all([session, minimumDisplay]).then(([result]) => {
@@ -57,10 +59,10 @@ export default function App() {
       if (result.account) {
         setSessionUser(result.account);
         setLoggedIn(true);
-      } else if (result.error && getToken()) {
+      } else if (result.error && hasSession()) {
         setInitError(result.error.message);
       } else if (result.error) {
-        clearToken();
+        clearSession();
       }
       setInitialLoading(false);
     });
@@ -90,14 +92,13 @@ export default function App() {
 
   const logout = () => {
     cart.reset();
-    setPage("dash");
+    resetRoute();
     setSessionUser(null);
     setLoggedIn(false);
-    clearToken();
+    signOut();
   };
 
   const user = sessionUser;
-  const items = role ? (NAV[role] ?? []) : [];
   const roleLabel = ROLES.find(([value]) => value === role)?.[1];
   const title = (items.find(([id]) => id === page) || items[0] || ["", ""])[1];
 
@@ -119,7 +120,7 @@ export default function App() {
   const renderPage = () => {
     if (page === "dash") {
       return (
-        <Dashboard role={role} user={user} data={data} onDecide={decide} onPage={setPage} />
+        <Dashboard role={role} user={user} data={data} onDecide={decide} onPage={navigate} />
       );
     }
     if (page === "exp") {
@@ -136,7 +137,7 @@ export default function App() {
           role={role}
           onSendRequest={(product) => {
             setRequestPrefill({ type: "Request Restock", productId: product.id });
-            setPage("req");
+            navigate("req");
           }}
           readOnly={role === "cashier"}
           canDelete={role === "owner"}
@@ -149,7 +150,7 @@ export default function App() {
           employee={roster[0]}
           employees={roster}
           data={data}
-          onBack={() => setPage("dash")}
+          onBack={() => navigate("dash")}
         />
       );
     }
@@ -199,7 +200,7 @@ export default function App() {
           <h1 className="m-0 text-xl font-bold text-red-700">Could not start the system</h1>
           <p role="alert" className="mt-3">{initError}</p>
           <button className="mr-3 rounded bg-green-800 px-4 py-2 text-white" onClick={() => setBootAttempt((n) => n + 1)}>Retry</button>
-          <button className="rounded border px-4 py-2" onClick={() => { clearToken(); setInitError(""); }}>Go to login</button>
+          <button className="rounded border px-4 py-2" onClick={() => { clearSession(); setInitError(""); }}>Go to login</button>
         </section>
       </main>
     );
@@ -225,7 +226,6 @@ export default function App() {
         onLogin={(account) => {
           setShowAttendanceKiosk(false);
           setSessionUser(account);
-          setPage("dash");
           setLoggedIn(true);
         }}
       />
@@ -270,7 +270,6 @@ export default function App() {
         badge={role === "owner" ? pendingCount : 0}
         theme={theme}
         onTheme={() => setTheme(theme === "dark" ? "light" : "dark")}
-        onPage={setPage}
         onLogout={logout}
       >
         {renderPage()}

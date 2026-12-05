@@ -12,6 +12,10 @@ services:
         value: production
       - key: CLIENT_ORIGIN
         value: https://skylasaurr.github.io
+      # github.io and onrender.com are different sites, and Safari/iOS blocks cross-site cookies, so
+      # sign-in uses a token here. Switch to "cookie" once the website and API share one domain.
+      - key: AUTH_MODE
+        value: token
       - key: DB_HOST
         sync: false
       - key: DB_PORT

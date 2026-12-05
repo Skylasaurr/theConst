@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import TopBar from "../components/TopBar";
 import Sidebar from "../components/Sidebar";
 import Button from "../components/Button";
@@ -13,7 +13,6 @@ export default function AdminLayout({
   badge,
   theme,
   onTheme,
-  onPage,
   onLogout,
   children,
 }) {
@@ -34,10 +33,29 @@ export default function AdminLayout({
     return () => observer.disconnect();
   }, []);
 
-  const goTo = (id) => (id === "out" ? setConfirmLogout(true) : onPage(id));
+  const closeNav = useCallback(() => setNavOpen(false), []);
+
+  // Screen readers and keyboard users: name the page in the tab title and move focus to its heading on navigation.
+  const headingRef = useRef(null);
+  const firstRender = useRef(true);
+  useEffect(() => {
+    document.title = `${title} · IMPIG`;
+    if (firstRender.current) firstRender.current = false;
+    else headingRef.current?.focus({ preventScroll: true });
+  }, [title]);
 
   return (
     <>
+      <a
+        href="#main-content"
+        onClick={(event) => {
+          event.preventDefault();
+          headingRef.current?.focus();
+        }}
+        className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-accent focus:px-3 focus:py-2 focus:font-semibold focus:text-accent-ink"
+      >
+        Skip to main content
+      </a>
       <div ref={headerRef} className="sticky top-0 z-40">
         <div className="hazard" />
         <TopBar
@@ -53,16 +71,20 @@ export default function AdminLayout({
         <Sidebar
           items={items}
           page={page}
-          onPage={goTo}
           badge={badge}
           open={navOpen}
-          onClose={() => setNavOpen(false)}
+          onClose={closeNav}
+          onLogout={() => setConfirmLogout(true)}
           topOffset={headerHeight}
         />
 
-        <main className="w-full max-w-none min-w-0 p-4 md:p-[22px] lg:col-start-2">
+        <main id="main-content" className="w-full max-w-none min-w-0 p-4 md:p-[22px] lg:col-start-2">
           <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-            <h1 className="m-0 font-display text-[28px] leading-[1.1] font-bold md:text-[32px]">
+            <h1
+              ref={headingRef}
+              tabIndex={-1}
+              className="m-0 font-display text-[28px] leading-[1.1] font-bold outline-none md:text-[32px]"
+            >
               {title}
             </h1>
 

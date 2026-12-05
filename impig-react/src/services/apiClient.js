@@ -1,9 +1,22 @@
 const API_BASE = (import.meta.env.VITE_API_URL || "http://localhost:3001/api").replace(/\/$/, "");
-const TOKEN_KEY = "impig_access_token";
 
-export const getToken = () => localStorage.getItem(TOKEN_KEY);
-const setToken = (token) => localStorage.setItem(TOKEN_KEY, token);
-export const clearToken = () => localStorage.removeItem(TOKEN_KEY);
+// Two ways to stay signed in, chosen by the server (AUTH_MODE):
+//  - cookie: the API sets an httpOnly cookie that JavaScript cannot read. We only remember a harmless
+//    "signed in" hint so we know whether to ask the API who we are.
+//  - token:  the API returns a token that we keep here and send as a Bearer header.
+const TOKEN_KEY = "impig_access_token";
+const SESSION_HINT_KEY = "impig_session";
+
+const getToken = () => localStorage.getItem(TOKEN_KEY);
+export const hasSession = () => localStorage.getItem(SESSION_HINT_KEY) === "1" || !!getToken();
+const markSignedIn = (token) => {
+  localStorage.setItem(SESSION_HINT_KEY, "1");
+  if (token) localStorage.setItem(TOKEN_KEY, token);
+};
+export const clearSession = () => {
+  localStorage.removeItem(SESSION_HINT_KEY);
+  localStorage.removeItem(TOKEN_KEY);
+};
 
 export async function api(path, options = {}) {
   const { authToken, ...requestOptions } = options;
@@ -15,6 +28,7 @@ export async function api(path, options = {}) {
   try {
     response = await fetch(`${API_BASE}${path}`, {
       ...requestOptions,
+      credentials: "include",
       headers,
       body: requestOptions.body && !(requestOptions.body instanceof FormData) ? JSON.stringify(requestOptions.body) : requestOptions.body,
     });
@@ -33,7 +47,7 @@ export async function api(path, options = {}) {
     }
   }
   if (!response.ok) {
-    if (response.status === 401) clearToken();
+    if (response.status === 401) clearSession();
     throw new Error(result?.error || `Request failed (${response.status}).`);
   }
   return result;
@@ -41,8 +55,17 @@ export async function api(path, options = {}) {
 
 export async function login(username, password) {
   const result = await api("/auth/login", { method: "POST", body: { username, password } });
-  setToken(result.token);
+  markSignedIn(result.token);
   return result.user;
+}
+
+export async function logout() {
+  try {
+    await api("/auth/logout", { method: "POST" });
+  } catch {
+    // Signing out locally must work even if the API is unreachable.
+  }
+  clearSession();
 }
 
 export async function currentUser() {

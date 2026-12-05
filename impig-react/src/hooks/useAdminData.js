@@ -11,12 +11,15 @@ const empty = {
   attendance: {},
   requests: [],
   sales: [],
+  window: null,
 };
 export default function useAdminData(enabled = false) {
   const [rows, setRows] = useState(empty);
   const [loading, setLoading] = useState(enabled);
   const [loadError, setLoadError] = useState("");
   const [actionError, setActionError] = useState("");
+  // Ledger history older than the bootstrap window, loaded on request and kept across reloads.
+  const [older, setOlder] = useState({ rows: [], cursor: null, hasMore: null });
 
   const refresh = useCallback(async (silent = false) => {
     if (!enabled) return;
@@ -34,6 +37,7 @@ export default function useAdminData(enabled = false) {
 
   useEffect(() => {
     setRows(empty);
+    setOlder({ rows: [], cursor: null, hasMore: null });
     if (enabled) refresh();
   }, [enabled, refresh]);
 
@@ -308,6 +312,26 @@ export default function useAdminData(enabled = false) {
       payload: { saleId: sale.id },
     });
 
+  const loadOlderTransactions = () =>
+    perform(async () => {
+      const cursor = older.cursor ?? { date: rows.window?.since };
+      if (!cursor.date) return false;
+      const query = `before=${cursor.date}${cursor.id ? `&beforeId=${cursor.id}` : ""}`;
+      const page = await api(`/cash-flow?${query}`);
+      const last = page.rows.at(-1);
+      setOlder((current) => ({
+        rows: [...current.rows, ...page.rows],
+        cursor: last ? { date: last.date, id: last.id } : cursor,
+        hasMore: page.hasMore,
+      }));
+      return true;
+    });
+
+  const transactions = useMemo(() => {
+    const seen = new Set(rows.transactions.map((t) => t.id));
+    return [...rows.transactions, ...older.rows.filter((t) => !seen.has(t.id))];
+  }, [rows.transactions, older.rows]);
+
   const sales = useMemo(
     () => rows.sales.filter((sale) => sale.status !== "voided"),
     [rows.sales],
@@ -316,7 +340,10 @@ export default function useAdminData(enabled = false) {
     ...rows,
     products: rows.products,
     categories: rows.categories,
-    transactions: rows.transactions,
+    transactions,
+    historySince: rows.window?.since ?? null,
+    hasOlderTransactions: older.hasMore !== false && !!rows.window,
+    loadOlderTransactions,
     employees: rows.employees,
     attendance: rows.attendance,
     requests: rows.requests,

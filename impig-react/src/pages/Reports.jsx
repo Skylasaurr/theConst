@@ -9,6 +9,7 @@ import { peso, kpeso, daysAgo, withinLastDays } from "../utils/format";
 import { toCsv, downloadFile } from "../utils/csv";
 import { PRINT_CSS } from "../constants/print";
 import { newestFirst } from "../services/salesService";
+import { sumMoney } from "../utils/money";
 
 const RANGES = [["1", "Today"], ["7", "7 days"], ["30", "30 days"]];
 
@@ -36,15 +37,15 @@ export default function Reports({ data, notify }) {
   const sales = allSales.filter((s) => withinLastDays(s.date, days));
   const recentSales = [...sales].sort(newestFirst).slice(0, 8);
   const spent = transactions.filter((t) => t.type === "Cash out" && withinLastDays(t.date, days));
-  const revenue = sales.reduce((t, s) => t + s.total, 0);
-  const expenses = spent.reduce((t, x) => t + x.amount, 0);
+  const revenue = sumMoney(sales, (s) => s.total);
+  const expenses = sumMoney(spent, (x) => x.amount);
 
   const perDay = Array.from({ length: days }, (_, i) => {
     const date = daysAgo(days - 1 - i);
     return {
       date,
-      sales: sales.filter((s) => s.date === date).reduce((t, s) => t + s.total, 0),
-      out: spent.filter((x) => x.date === date).reduce((t, x) => t + x.amount, 0),
+      sales: sumMoney(sales.filter((s) => s.date === date), (s) => s.total),
+      out: sumMoney(spent.filter((x) => x.date === date), (x) => x.amount),
     };
   });
   const maxBar = Math.max(1, ...perDay.map((d) => Math.max(d.sales, d.out)));
