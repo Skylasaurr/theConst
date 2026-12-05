@@ -24,7 +24,7 @@ import { clearSession, currentUser, hasSession, logout as signOut } from "./serv
 const AttendancePage = lazy(() => import("./pages/AttendancePage"));
 
 export default function App() {
-  const [initialLoading, setInitialLoading] = useState(true);
+  const [initialLoading, setInitialLoading] = useState(() => hasSession());
   const [initError, setInitError] = useState("");
   const [bootAttempt, setBootAttempt] = useState(0);
   const [loggedIn, setLoggedIn] = useState(false);
@@ -49,11 +49,13 @@ export default function App() {
   useEffect(() => {
     let active = true;
     setInitError("");
+    if (!hasSession()) {
+      setInitialLoading(false);
+      return () => { active = false; };
+    }
     setInitialLoading(true);
     const minimumDisplay = new Promise((resolve) => setTimeout(resolve, 2500));
-    const session = hasSession()
-      ? currentUser().then((account) => ({ account })).catch((error) => ({ error }))
-      : Promise.resolve({});
+    const session = currentUser().then((account) => ({ account })).catch((error) => ({ error }));
     Promise.all([session, minimumDisplay]).then(([result]) => {
       if (!active) return;
       if (result.account) {
