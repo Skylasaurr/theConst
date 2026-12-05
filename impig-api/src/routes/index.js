@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { requireAuth } from "../middleware/auth.js";
 import kiosk from "./kiosk.js";
+import events from "./events.js";
 import bootstrap from "./bootstrap.js";
 import products from "./products.js";
 import employees from "./employees.js";
@@ -16,6 +17,7 @@ router.use(kiosk);
 
 // Everything below requires a signed-in user.
 router.use(requireAuth);
+router.use(events);
 router.use(bootstrap);
 router.use(products);
 router.use(employees);

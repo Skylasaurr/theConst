@@ -98,6 +98,12 @@ export default function App() {
     signOut();
   };
 
+  useEffect(() => {
+    const onSessionExpired = () => logout();
+    window.addEventListener("impig:session-expired", onSessionExpired);
+    return () => window.removeEventListener("impig:session-expired", onSessionExpired);
+  }, [logout]);
+
   const user = sessionUser;
   const roleLabel = ROLES.find(([value]) => value === role)?.[1];
   const title = (items.find(([id]) => id === page) || items[0] || ["", ""])[1];

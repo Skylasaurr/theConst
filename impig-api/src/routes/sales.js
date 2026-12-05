@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { withTransaction } from "../db.js";
 import { HttpError, route } from "../errors.js";
+import { publishDataUpdate } from "../lib/liveUpdates.js";
 import { sellers } from "../middleware/roles.js";
 import { positiveInt, text } from "../lib/validators.js";
 import { createSale, parseSaleRequest } from "../services/salesService.js";
@@ -10,6 +11,7 @@ const router = Router();
 router.post("/sales", sellers, route(async (req, res) => {
   const request = parseSaleRequest(req.body);
   const sale = await withTransaction((conn) => createSale(conn, req.user, request));
+  publishDataUpdate();
   res.status(201).json(sale);
 }));
 
@@ -39,6 +41,7 @@ router.patch("/sales/:id/payment-reference", sellers, route(async(req,res)=>{
     );
     await conn.query("UPDATE business_transaction SET remarks=?,payment_reference=?,payment_method_name=? WHERE transaction_id=?",[newRemarks,reference,method==="Other E-Payment"?newOtherMethod:null,sale.transaction_id]);
   });
+  publishDataUpdate();
   res.json({ok:true});
 }));
 

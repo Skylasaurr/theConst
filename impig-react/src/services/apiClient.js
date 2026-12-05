@@ -71,3 +71,71 @@ export async function logout() {
 export async function currentUser() {
   return api("/auth/me");
 }
+
+const waitForReconnect = (signal, delay) =>
+  new Promise((resolve) => {
+    if (signal.aborted) {
+      resolve();
+      return;
+    }
+
+    const finish = () => {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", finish);
+      resolve();
+    };
+    const timer = setTimeout(finish, delay);
+    signal.addEventListener("abort", finish, { once: true });
+  });
+
+export async function subscribeToLiveUpdates(onUpdate, signal) {
+  let reconnectDelay = 1000;
+
+  while (!signal.aborted) {
+    try {
+      const headers = new Headers({ Accept: "text/event-stream" });
+      const token = getToken();
+      if (token) headers.set("Authorization", `Bearer ${token}`);
+
+      const response = await fetch(`${API_BASE}/events`, {
+        credentials: "include",
+        headers,
+        signal,
+      });
+      if (response.status === 401) {
+        clearSession();
+        window.dispatchEvent(new Event("impig:session-expired"));
+        return;
+      }
+      if (!response.ok || !response.body) {
+        throw new Error(`Live update connection failed (${response.status}).`);
+      }
+
+      reconnectDelay = 1000;
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      while (!signal.aborted) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const frames = buffer.split(/\r?\n\r?\n/);
+        buffer = frames.pop() ?? "";
+        for (const frame of frames) {
+          if (frame.split(/\r?\n/).some((line) => line === "event: ready" || line === "event: update")) {
+            onUpdate();
+          }
+        }
+      }
+    } catch (error) {
+      if (signal.aborted || error.name === "AbortError") return;
+      console.warn("Live update connection lost; reconnecting.", error);
+    }
+
+    if (!signal.aborted) {
+      await waitForReconnect(signal, reconnectDelay);
+      reconnectDelay = Math.min(reconnectDelay * 2, 30_000);
+    }
+  }
+}

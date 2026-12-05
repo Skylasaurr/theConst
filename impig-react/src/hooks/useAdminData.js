@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { api } from "../services/apiClient";
+import { api, subscribeToLiveUpdates } from "../services/apiClient";
 
 const empty = {
   products: [],
@@ -38,7 +38,13 @@ export default function useAdminData(enabled = false) {
   useEffect(() => {
     setRows(empty);
     setOlder({ rows: [], cursor: null, hasMore: null });
-    if (enabled) refresh();
+    if (!enabled) return undefined;
+    void refresh();
+    const controller = new AbortController();
+    void subscribeToLiveUpdates(() => {
+      void refresh(true);
+    }, controller.signal);
+    return () => controller.abort();
   }, [enabled, refresh]);
 
   const perform = useCallback(async (action) => {

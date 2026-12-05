@@ -102,3 +102,22 @@ test("duplicate cart lines are merged before the stock check", async () => {
   const res = await sell({ items: [line(2, 1), line(2, 2)], method: "Cash", received: 100 });
   assert.equal(res.status, 409); // 3 requested, only 2 in stock
 });
+
+test("a completed sale broadcasts a live update", async () => {
+  reset();
+  const stream = await fetch(`${server.base}/events`, { headers: { Cookie: cookie } });
+  const reader = stream.body.getReader();
+  const decoder = new TextDecoder();
+  try {
+    const ready = await reader.read();
+    assert.match(decoder.decode(ready.value), /event: ready/);
+
+    const sale = await sell({ items: [line(1, 1)], method: "Cash", received: 50 });
+    assert.equal(sale.status, 201);
+
+    const update = await reader.read();
+    assert.match(decoder.decode(update.value), /event: update/);
+  } finally {
+    await reader.cancel();
+  }
+});
