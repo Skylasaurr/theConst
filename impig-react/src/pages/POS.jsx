@@ -176,7 +176,7 @@ export default function POS({ data, cart, user, notify }) {
                 </p>
               ) : (
                 <p className="m-0 mt-1.5 text-[13px] text-muted">
-                  Use a USB barcode scanner or type the SKU and press Enter. Each scan adds 1 pc to the current sale.
+                  Type the SKU of a product and press Enter. It will add 1 pc to the current sale.
                 </p>
               )}
             </form>
