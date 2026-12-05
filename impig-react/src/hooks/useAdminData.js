@@ -15,23 +15,19 @@ const empty = {
 };
 export default function useAdminData(enabled = false) {
   const [rows, setRows] = useState(empty);
-  const [loading, setLoading] = useState(enabled);
   const [loadError, setLoadError] = useState("");
   const [actionError, setActionError] = useState("");
   // Ledger history older than the bootstrap window, loaded on request and kept across reloads.
   const [older, setOlder] = useState({ rows: [], cursor: null, hasMore: null });
 
-  const refresh = useCallback(async (silent = true) => {
+  const refresh = useCallback(async () => {
     if (!enabled) return;
-    if (!silent) setLoading(true);
     setLoadError("");
     setActionError("");
     try {
       setRows(await api("/bootstrap"));
     } catch (error) {
       setLoadError(error.message);
-    } finally {
-      if (!silent) setLoading(false);
     }
   }, [enabled]);
 
@@ -39,10 +35,10 @@ export default function useAdminData(enabled = false) {
     setRows(empty);
     setOlder({ rows: [], cursor: null, hasMore: null });
     if (!enabled) return undefined;
-    void refresh(false);
+    void refresh();
     const controller = new AbortController();
     void subscribeToLiveUpdates(() => {
-      void refresh(true);
+      void refresh();
     }, controller.signal);
     return () => controller.abort();
   }, [enabled, refresh]);
@@ -59,7 +55,7 @@ export default function useAdminData(enabled = false) {
   }, []);
   const clearActionError = useCallback(() => setActionError(""), []);
   const reload = async () => {
-    await refresh(true);
+    await refresh();
   };
 
   const addProduct = (input) =>
@@ -109,7 +105,7 @@ export default function useAdminData(enabled = false) {
       return true;
     });
   const importProducts = async () => {
-    await refresh(true);
+    await refresh();
   };
 
   const addCategory = (name) =>
@@ -245,7 +241,7 @@ export default function useAdminData(enabled = false) {
         method: "PATCH",
         body: record,
       });
-      await refresh(true);
+      await refresh();
       return true;
     });
   const submitRequest = (input) =>
@@ -355,7 +351,6 @@ export default function useAdminData(enabled = false) {
     requests: rows.requests,
     sales,
     salesLog: rows.sales,
-    loading,
     loadError,
     actionError,
     clearActionError,

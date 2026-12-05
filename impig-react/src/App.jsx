@@ -24,7 +24,7 @@ import { clearSession, currentUser, hasSession, logout as signOut } from "./serv
 const AttendancePage = lazy(() => import("./pages/AttendancePage"));
 
 export default function App() {
-  const [initialLoading, setInitialLoading] = useState(() => hasSession());
+  const [initialLoading, setInitialLoading] = useState(true);
   const [initError, setInitError] = useState("");
   const [bootAttempt, setBootAttempt] = useState(0);
   const [loggedIn, setLoggedIn] = useState(false);
@@ -49,13 +49,11 @@ export default function App() {
   useEffect(() => {
     let active = true;
     setInitError("");
-    if (!hasSession()) {
-      setInitialLoading(false);
-      return () => { active = false; };
-    }
     setInitialLoading(true);
     const minimumDisplay = new Promise((resolve) => setTimeout(resolve, 2500));
-    const session = currentUser().then((account) => ({ account })).catch((error) => ({ error }));
+    const session = hasSession()
+      ? currentUser().then((account) => ({ account })).catch((error) => ({ error }))
+      : Promise.resolve({});
     Promise.all([session, minimumDisplay]).then(([result]) => {
       if (!active) return;
       if (result.account) {
@@ -240,9 +238,6 @@ export default function App() {
     );
   }
 
-  if (data.loading) {
-    return <LoginPage loading onLogin={() => {}} />;
-  }
   if (data.loadError) {
     return (
       <main className="flex min-h-dvh items-center justify-center bg-[#edf2ef] p-4 sm:p-6">
