@@ -1,4 +1,4 @@
-# IMPIG Construction Supply
+# ICS-WMS: Impig Construction Supply Workflow Management System
 
 This repository contains the full-stack web application for IMPIG Construction Supply.
 
@@ -59,3 +59,7 @@ https://skylasaurr.github.io
 ```
 
 The API can be deployed from `render.yaml`. Configure the database variables, set a private `KIOSK_KEY` of at least 16 characters, and run `npm run migrate` in the deployed API service before starting normal operations.
+
+## ICS-WMS Name of Developers
+
+Developers: 1. San Pablo, Christine Joy 2. Basbas, Christian Angelo 3. Oriola, Justine 4. Ebora, Mark Ian 5. Payoran, Darren Jake
