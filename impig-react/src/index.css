@@ -24,12 +24,10 @@ html { -webkit-text-size-adjust: 100%; }
 body { background: var(--bg); color: var(--ink); font: 15px/1.45 var(--font-sans); margin: 0; }
 img, video, canvas { max-width: 100%; }
 
-/* Grid children may shrink below their content width. Without this, a wide table or chart stretches its card
-   (and the whole page) sideways instead of scrolling inside its own container. :where() keeps specificity at zero. */
+
 main :where(.grid) > * { min-width: 0; }
 
-/* Laptop-size screens: slightly tighter density (replaces the old #root zoom hack,
-   which broke fixed positioning, 100vh layouts and horizontal overflow). */
+
 @media (min-width: 768px) and (max-width: 1535px) {
   html { font-size: 90%; }
 }
@@ -49,7 +47,7 @@ input[type="date"]:focus-visible, input[type="time"]:focus-visible {
 .hazard { height: 6px; background: repeating-linear-gradient(-45deg, var(--accent) 0 12px, #1B2328 12px 24px); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 
-/* Splash / loading screen */
+
 @keyframes bgZoom { to { transform: scale(1.13); } }
 @keyframes progressMove { 0% { width: 0 } 20% { width: 20% } 50% { width: 55% } 75% { width: 78% } 100% { width: 100% } }
 @keyframes logoFloat { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-10px) } }

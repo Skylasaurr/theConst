@@ -1,36 +1,61 @@
 # IMPIG Construction Supply
 
-IMPIG Construction Supply is a role-based inventory, sales, cash-flow, and
-employee attendance system. The repository contains two separately run
-applications:
+This repository contains the full-stack web application for IMPIG Construction Supply.
 
-- `impig-react/` — React + Vite web application. See the [frontend README](impig-react/README.md)
-  for available roles, DTR behavior, and local development commands.
-- `impig-api/` — Node.js API and MySQL migrations. See the [API README](impig-api/README.md)
-  for database configuration, security notes, and test commands.
+The system manages:
+
+- role-based administration, cashier, and inventory workflows
+- products, stock, categories, imports, and inventory reports
+- point-of-sale transactions and sales history
+- employee accounts, attendance, kiosk punches, and DTR reports
+- requests, expenses, cash flow, and printable receipts
+
+## Repository structure
+
+- [`impig-react/`](./impig-react/) contains the React 18, Vite, and Tailwind CSS frontend.
+- [`impig-api/`](./impig-api/) contains the Node.js, Express, and MySQL API.
+- [`render.yaml`](./render.yaml) defines the Render API deployment blueprint.
+- [`.github/workflows/deploy.yml`](./.github/workflows/deploy.yml) builds and publishes the frontend to GitHub Pages.
+
+See the [frontend README](./impig-react/README.md) and [API README](./impig-api/README.md) for component-specific setup instructions.
+
+## Prerequisites
+
+- Node.js and npm
+- A MySQL-compatible database
+- A modern web browser
 
 ## Local development
 
-Run the frontend and API from their own directories. The API requires a
-provisioned MySQL database and environment configuration; follow its README
-before starting it. The frontend defaults to the local API URL and can be
-configured with `VITE_API_URL`.
+Start the API first:
 
-The GitHub Pages workflow builds and deploys the frontend from `impig-react/`.
-The API is source code only and must be configured and deployed separately.
+```sh
+cd impig-api
+npm install
+npm run migrate
+npm run dev
+```
 
-## Public deployment
+In a second terminal, start the frontend:
 
-The API can be deployed from the root `render.yaml` Blueprint. Set the
-requested database variables to the `impig` database on the intended TiDB
-cluster, and set `KIOSK_KEY` to a private access code of at least 16 characters. The attendance
-kiosk requires that code and only issues a one-hour kiosk session; do not put
-the code in frontend build variables or source control. For schema setup,
-verify the Render database host and name first, then run `npm run migrate` from
-the `impig-api` service shell if migrations are pending.
+```sh
+cd impig-react
+npm install
+npm run dev
+```
 
-After Render finishes creating the API, add a GitHub repository variable named
-`VITE_API_URL` with the deployed API's HTTPS base URL ending in `/api` (for
-example, `https://<your-render-service>.onrender.com/api`). The Pages workflow
-uses this value when building the frontend and fails clearly if it is missing.
-The API's `CLIENT_ORIGIN` must match the Pages origin, `https://skylasaurr.github.io`.
+The frontend uses `http://localhost:3001/api` by default. Set `VITE_API_URL` to a different API base URL when needed.
+
+Create `impig-api/.env` from `impig-api/.env.example` and configure the database, JWT secret, authentication mode, allowed origin, and kiosk key before running the API.
+
+## Deployment
+
+The GitHub Pages workflow builds `impig-react/` and deploys it to `https://skylasaurr.github.io/theConst/`.
+
+Set the GitHub repository variable `VITE_API_URL` to the deployed API base URL ending in `/api`. The API's `CLIENT_ORIGIN` must allow the frontend origin:
+
+```text
+https://skylasaurr.github.io
+```
+
+The API can be deployed from `render.yaml`. Configure the database variables, set a private `KIOSK_KEY` of at least 16 characters, and run `npm run migrate` in the deployed API service before starting normal operations.

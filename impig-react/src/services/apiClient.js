@@ -1,9 +1,5 @@
 const API_BASE = (import.meta.env.VITE_API_URL || "http://localhost:3001/api").replace(/\/$/, "");
 
-// Two ways to stay signed in, chosen by the server (AUTH_MODE):
-//  - cookie: the API sets an httpOnly cookie that JavaScript cannot read. We only remember a harmless
-//    "signed in" hint so we know whether to ask the API who we are.
-//  - token:  the API returns a token that we keep here and send as a Bearer header.
 const TOKEN_KEY = "impig_access_token";
 const SESSION_HINT_KEY = "impig_session";
 
@@ -63,7 +59,6 @@ export async function logout() {
   try {
     await api("/auth/logout", { method: "POST" });
   } catch {
-    // Signing out locally must work even if the API is unreachable.
   }
   clearSession();
 }

@@ -17,7 +17,6 @@ export default function useAdminData(enabled = false) {
   const [rows, setRows] = useState(empty);
   const [loadError, setLoadError] = useState("");
   const [actionError, setActionError] = useState("");
-  // Ledger history older than the bootstrap window, loaded on request and kept across reloads.
   const [older, setOlder] = useState({ rows: [], cursor: null, hasMore: null });
 
   const refresh = useCallback(async () => {

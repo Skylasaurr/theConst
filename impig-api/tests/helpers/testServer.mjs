@@ -1,4 +1,3 @@
-// Boots the real Express app on a random port with the database pool replaced by a scripted fake.
 import bcrypt from "bcryptjs";
 
 export const ORIGIN = "https://app.example.test";
@@ -13,10 +12,7 @@ export function setEnv(extra = {}) {
   });
 }
 
-/**
- * Replaces pool.query / pool.getConnection. `handler(sql, params)` returns the ROWS for a query
- * (or { affectedRows, insertId } for writes). Every statement is recorded in `log`.
- */
+
 export async function startServer(handler) {
   const { pool } = await import("../../src/db.js");
   const { createApp } = await import("../../src/app.js");
@@ -49,7 +45,7 @@ export async function login(base, body = { username: "cashier1", password: "secr
   return fetch(`${base}/auth/login`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 }
 
-/** Handler pieces shared by tests: login lookup + per-request account check. */
+
 export const authQueries = (role_name = "Cashier") => (sql) => {
   if (sql.includes("FROM users u") && sql.includes("WHERE u.user_name")) return [userRow({ role_name })];
   if (sql.includes("FROM users u") && sql.includes("WHERE u.user_id")) return [userRow({ role_name })];

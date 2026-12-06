@@ -5,7 +5,7 @@ import { authQueries, login, setEnv, startServer } from "./helpers/testServer.mj
 setEnv();
 let server, cookie;
 before(async () => {
-  const auth = authQueries("Cashier"); // user_id 5, employee_id 9: the two ids deliberately differ
+  const auth = authQueries("Cashier");
   server = await startServer((sql, params) => {
     const a = auth(sql, params); if (a) return a;
     if (sql.includes("FROM employee_request r")) return [{ request_id: 11, requested_by: 5, request_type: "general", details: "Need tape", reason: "", payload: null, status: "pending", sent_at: "2026-12-01 09:00:00", decided_at: null, first_name: "Ana", middle_name: null, last_name: "Cruz" }];

@@ -10,8 +10,6 @@ const router = Router();
 
 const PAGE = 200;
 
-// Older ledger history than the bootstrap window, newest first. The cursor is (before, beforeId):
-// rows strictly older than that date, or on that date with a smaller id (so a busy day can span pages).
 router.get("/cash-flow", sellers, route(async (req, res) => {
   const before = dateOnly(req.query.before);
   const beforeId = req.query.beforeId === undefined ? null : positiveInt(req.query.beforeId, "Cursor ID");

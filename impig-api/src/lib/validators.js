@@ -16,7 +16,7 @@ export const text = (value, label, max = 100) => {
   return result;
 };
 
-/** Positive money amount with at most two decimals; returns the amount as a number. */
+
 export const amount = (value, label = "Amount") => {
   const cents = toCents(value);
   if (cents === null || cents <= 0 || cents > MAX_CENTS)

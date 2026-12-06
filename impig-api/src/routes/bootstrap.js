@@ -5,7 +5,6 @@ import { CASH_FLOW_SELECT, EMPLOYEE_SELECT, PRODUCT_SELECT, cashFlowShape, displ
 
 const router = Router();
 
-// Sales, cash flow and requests are sent for this many recent days only; older history is paged on demand.
 export const BOOTSTRAP_DAYS = 90;
 
 router.get("/bootstrap", route(async (req, res) => {

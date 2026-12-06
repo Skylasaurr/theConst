@@ -4,7 +4,6 @@ import { authQueries, login, ORIGIN, setEnv, startServer } from "./helpers/testS
 
 setEnv();
 
-// In-memory product table so stock changes and lock order can be observed.
 const products = new Map();
 const lockOrder = [];
 let forceStockUpdateMiss = false;
@@ -100,7 +99,7 @@ test("rejects underpayment, bad method, and e-payment without a reference", asyn
 test("duplicate cart lines are merged before the stock check", async () => {
   reset();
   const res = await sell({ items: [line(2, 1), line(2, 2)], method: "Cash", received: 100 });
-  assert.equal(res.status, 409); // 3 requested, only 2 in stock
+  assert.equal(res.status, 409);
 });
 
 test("a completed sale broadcasts a live update", async () => {

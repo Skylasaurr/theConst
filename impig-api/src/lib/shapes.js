@@ -1,4 +1,3 @@
-// Row -> API shape mappers and the SELECT statements they depend on.
 
 export const employeeNo = (id) => `E-${String(id).padStart(3, "0")}`;
 export const receiptNo = (n) => `R-${String(n).padStart(4, "0")}`;
@@ -32,8 +31,6 @@ export const employeeShape = (r) => ({
   username: r.user_name ?? "", status: r.employment_status,
 });
 
-// Cash-flow ledger rows visible to the signed-in user (owner: all, cashier: own, others: none).
-// Callers append further conditions and bind [role, role, userId, ...].
 export const CASH_FLOW_SELECT =
   "SELECT cf.cash_flow_id,cf.user_id,cf.transaction_id,bt.transaction_number,cf.amount,cf.transaction_date,cf.description,cf.payment_method,cc.category_name,cc.category_type FROM cash_flow cf JOIN cash_flow_category cc ON cc.category_cat_id=cf.category_cat_id LEFT JOIN business_transaction bt ON bt.transaction_id=cf.transaction_id WHERE (?='owner' OR (?='cashier' AND cf.user_id=?)) AND (cf.transaction_id IS NULL OR bt.voided_at IS NULL)";
 

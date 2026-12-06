@@ -12,10 +12,8 @@ import sales from "./sales.js";
 
 const router = Router();
 
-// Public: the attendance kiosk authenticates with its own short-lived kiosk token.
 router.use(kiosk);
 
-// Everything below requires a signed-in user.
 router.use(requireAuth);
 router.use(events);
 router.use(bootstrap);

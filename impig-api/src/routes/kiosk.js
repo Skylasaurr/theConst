@@ -8,7 +8,6 @@ import { requireKioskAuth } from "../middleware/auth.js";
 import { attendanceSessionAt, validateClockIn } from "../services/attendanceValidation.js";
 import { displayTime, employeeNo } from "../lib/shapes.js";
 
-// Public attendance kiosk: protected by a short-lived kiosk token, not by a user login.
 const router = Router();
 const attendanceKioskLimit = rateLimit({ windowMs: 60 * 1000, limit: 30, standardHeaders: true, legacyHeaders: false });
 const kioskPinLimit = rateLimit({ windowMs: 15 * 60 * 1000, limit: 5, standardHeaders: true, legacyHeaders: false });

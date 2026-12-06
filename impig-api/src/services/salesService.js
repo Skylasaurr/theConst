@@ -6,7 +6,7 @@ import { aggregateSaleQuantities } from "./saleValidation.js";
 
 const METHODS = ["Cash", "GCash", "Other E-Payment"];
 
-/** Validates the request body of POST /sales (no database access). */
+
 export function parseSaleRequest(body = {}) {
   const items = Array.isArray(body.items) ? body.items : [];
   if (!items.length || items.length > 100) throw new HttpError(400, "Add between 1 and 100 sale items.");
@@ -24,7 +24,6 @@ export function parseSaleRequest(body = {}) {
   } catch (error) {
     throw error instanceof HttpError ? error : new HttpError(400, error.message);
   }
-  // Always lock product rows in ascending id order so two concurrent sales can never deadlock.
   const lines = [...quantities].sort(([a], [b]) => a - b).map(([id, qty]) => ({ id, qty }));
 
   const received = method === "Cash" ? amount(body.received, "Cash received") : null;
@@ -38,10 +37,7 @@ const remarksFor = ({ method, paymentReference, otherPaymentName }) =>
       ? `Payment: GCash; Reference: ${paymentReference}`
       : `Payment: Other E-Payment; Reference: ${paymentReference}; OtherMethod: ${otherPaymentName}`;
 
-/**
- * Records a sale inside an open transaction: locks each product row, checks stock,
- * writes the sale, its lines and the cash-flow entry, and deducts stock.
- */
+
 export async function createSale(conn, user, request) {
   const { lines, method, paymentReference, otherPaymentName } = request;
 

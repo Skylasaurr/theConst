@@ -27,7 +27,7 @@ test("amount() validator allows real prices and enforces bounds", () => {
 });
 
 test("cent arithmetic is exact where float subtraction is not", () => {
-  assert.notEqual(100.1 - 99.9, 0.2); // 0.19999999999999574
+  assert.notEqual(100.1 - 99.9, 0.2);
   assert.equal(moneyDiff(100.1, 99.9), 0.2);
   assert.equal(roundCents(99.9), 9990);
   assert.equal(fromCents(4003), 40.03);

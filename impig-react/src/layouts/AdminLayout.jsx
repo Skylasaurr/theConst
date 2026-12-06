@@ -35,7 +35,6 @@ export default function AdminLayout({
 
   const closeNav = useCallback(() => setNavOpen(false), []);
 
-  // Screen readers and keyboard users: name the page in the tab title and move focus to its heading on navigation.
   const headingRef = useRef(null);
   const previousTitle = useRef(title);
   useEffect(() => {

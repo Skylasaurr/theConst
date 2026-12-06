@@ -11,7 +11,7 @@ export const ROLE_KEYS = {
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
-/** Finds the session token: Bearer header first, otherwise the httpOnly cookie. */
+
 function credentialsFrom(req) {
   const [scheme, bearer] = (req.headers.authorization ?? "").split(/\s+/, 2);
   if (scheme?.toLowerCase() === "bearer" && bearer) return { token: bearer, viaCookie: false };
@@ -23,7 +23,6 @@ export async function requireAuth(req, res, next) {
   const credentials = credentialsFrom(req);
   if (!credentials) return next(new HttpError(401, "Please log in again."));
 
-  // Cookies are sent automatically by browsers, so state-changing requests must come from our own site (CSRF defence).
   if (credentials.viaCookie && !SAFE_METHODS.has(req.method) && !allowedOrigins().includes(req.headers.origin ?? ""))
     return next(new HttpError(403, "Request origin is not allowed."));
 

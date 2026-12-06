@@ -4,8 +4,6 @@ import { createSku } from "../lib/sku.js";
 import { moneyDiff } from "../lib/money.js";
 import { attendanceSessionAt, validateClockIn } from "./attendanceValidation.js";
 
-// What happens when the administrator approves each kind of request.
-// Every approver runs inside the decision transaction and receives { conn, payload, request, requestId, user }.
 const APPROVERS = {
   restock: async ({ conn, payload, request: r, requestId: id, user }) => {
       const productId=getProductId(payload.productId), quantity=Number(payload.quantity);
@@ -108,7 +106,7 @@ const APPROVERS = {
   },
 };
 
-/** Runs the side effect for an approved request (types such as "general" have none). */
+
 export async function applyApproval(conn, request, payload, { requestId, user }) {
   const approve = APPROVERS[request.request_type];
   if (approve) await approve({ conn, payload, request, requestId, user });

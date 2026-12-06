@@ -2,7 +2,6 @@ import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
 import { authQueries, login, setEnv, startServer } from "./helpers/testServer.mjs";
 
-// AUTH_MODE=token is the fallback for sites where the web page and API are on different domains.
 setEnv({ AUTH_MODE: "token" });
 let server;
 before(async () => {

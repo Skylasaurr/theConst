@@ -4,7 +4,6 @@ const itemClass = (active) =>
   `flex w-full cursor-pointer items-center justify-between rounded px-3 py-2.5 text-left ${active ? "bg-accent font-semibold text-accent-ink" : "hover:bg-white/10"}`;
 
 export default function Sidebar({ items, page, badge, open, onClose, onLogout, topOffset }) {
-  // Escape closes the mobile drawer.
   useEffect(() => {
     if (!open) return undefined;
     const onKey = (event) => event.key === "Escape" && onClose();
@@ -22,7 +21,6 @@ export default function Sidebar({ items, page, badge, open, onClose, onLogout, t
           aria-hidden="true"
         />
       )}
-      {/* Closed drawer is `invisible` below lg so its links cannot be tabbed to or read by screen readers. */}
       <nav
         id="main-nav"
         aria-label="Main"

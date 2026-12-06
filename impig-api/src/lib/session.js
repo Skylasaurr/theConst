@@ -1,10 +1,5 @@
 import jwt from "jsonwebtoken";
 
-// How a signed-in browser proves who it is:
-//   cookie (default) - httpOnly cookie the page's JavaScript can never read (safest against XSS).
-//   token            - token returned in the login response and sent as a Bearer header.
-//                      Needed when the website and API are on different sites (e.g. github.io + onrender.com),
-//                      because Safari/iOS blocks cross-site cookies.
 export const SESSION_COOKIE = "impig_session";
 const SESSION_HOURS = 8;
 
@@ -20,7 +15,6 @@ const sameSite = () => {
 
 const cookieOptions = () => ({
   httpOnly: true,
-  // SameSite=None is only accepted by browsers together with Secure.
   secure: process.env.NODE_ENV === "production" || sameSite() === "none",
   sameSite: sameSite(),
   path: "/api",
@@ -38,7 +32,7 @@ export const setSessionCookie = (res, token) =>
 
 export const clearSessionCookie = (res) => res.clearCookie(SESSION_COOKIE, cookieOptions());
 
-/** Reads one cookie from the Cookie header (no cookie-parser dependency needed). */
+
 export function readCookie(req, name) {
   for (const part of String(req.headers.cookie ?? "").split(";")) {
     const index = part.indexOf("=");
