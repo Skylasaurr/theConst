@@ -62,4 +62,10 @@ The API can be deployed from `render.yaml`. Configure the database variables, se
 
 ## ICS-WMS Name of Developers
 
-Developers: 1. San Pablo, Christine Joy 2. Basbas, Christian Angelo 3. Oriola, Justine 4. Ebora, Mark Ian 5. Payoran, Darren Jake
+Developers:
+
+1. San Pablo, Christine Joy
+2. Basbas, Christian Angelo
+3. Oriola, Justine
+4. Ebora, Mark Ian
+5. Payoran, Darren Jake
