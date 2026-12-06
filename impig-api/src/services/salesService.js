@@ -1,16 +1,10 @@
 import { HttpError } from "../errors.js";
 import { MAX_CENTS, fromCents, roundCents } from "../lib/money.js";
-import { amount, getProductId, text } from "../lib/validators.js";
+import { amount, getProductId, gcashReference, text } from "../lib/validators.js";
 import { receiptNo } from "../lib/shapes.js";
 import { aggregateSaleQuantities } from "./saleValidation.js";
 
 const METHODS = ["Cash", "GCash", "Other E-Payment"];
-
-const normalizeGcashReference = (value) => {
-  const digits = String(value ?? "").replace(/\D/g, "");
-  if (!/^\d{13}$/.test(digits)) throw new HttpError(400, "GCash reference number must contain exactly 13 digits.");
-  return `${digits.slice(0, 4)} ${digits.slice(4, 7)} ${digits.slice(7)}`;
-};
 
 
 export function parseSaleRequest(body = {}) {
@@ -22,7 +16,7 @@ export function parseSaleRequest(body = {}) {
 
   let paymentReference = String(body.paymentReference ?? "").trim().slice(0, 100);
   if (method !== "Cash" && !paymentReference) throw new HttpError(400, "Payment reference is required.");
-  if (method === "GCash") paymentReference = normalizeGcashReference(paymentReference);
+  if (method === "GCash") paymentReference = gcashReference(paymentReference);
   const otherPaymentName = method === "Other E-Payment" ? text(body.otherPaymentName, "Payment method name", 100) : null;
 
   let quantities;

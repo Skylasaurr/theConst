@@ -2,16 +2,10 @@ import { Router } from "express";
 import { withTransaction } from "../db.js";
 import { HttpError, route } from "../errors.js";
 import { sellers } from "../middleware/roles.js";
-import { positiveInt, text } from "../lib/validators.js";
+import { gcashReference, positiveInt, text } from "../lib/validators.js";
 import { createSale, parseSaleRequest } from "../services/salesService.js";
 
 const router = Router();
-
-const normalizeGcashReference = (value) => {
-  const digits = String(value ?? "").replace(/\D/g, "");
-  if (!/^\d{13}$/.test(digits)) throw new HttpError(400, "GCash reference number must contain exactly 13 digits.");
-  return `${digits.slice(0, 4)} ${digits.slice(4, 7)} ${digits.slice(7)}`;
-};
 
 router.post("/sales", sellers, route(async (req, res) => {
   const request = parseSaleRequest(req.body);
@@ -33,7 +27,7 @@ router.patch("/sales/:id/payment-reference", sellers, route(async(req,res)=>{
     const remarks=String(sale.remarks??"");
     const method=remarks.match(/^Payment:\s*([^;]+)/)?.[1]?.trim()??"Cash";
     if(!["GCash","Other E-Payment"].includes(method)) throw new HttpError(400,"Only electronic payment references can be edited.");
-    if(method==="GCash") reference=normalizeGcashReference(reference);
+    if(method==="GCash") reference=gcashReference(reference);
     const oldReference=sale.payment_reference??remarks.match(/Reference:\s*([^;]+)/)?.[1]?.trim()??"";
     const oldOtherMethod=sale.payment_method_name??remarks.match(/OtherMethod:\s*([^;]+)/)?.[1]?.trim()??"";
     const newOtherMethod=method==="Other E-Payment"?text(req.body.otherPaymentName,"Payment method name",100):"";

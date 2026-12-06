@@ -2,9 +2,10 @@ import Panel from "../Panel";
 import Button from "../Button";
 import Icon from "../Icon";
 import CartRow from "./CartRow";
+import GcashReferenceInput from "../GcashReferenceInput";
 import { inputClass } from "../Field";
 import { PAYMENT_METHODS } from "../../constants/sales";
-import { formatGcashReference, peso } from "../../utils/format";
+import { peso } from "../../utils/format";
 import { roundMoney, validateCheckout } from "../../services/salesService";
 
 const quickAmounts = (total) => {
@@ -134,14 +135,10 @@ export default function CartPanel({
             <label htmlFor="gcash-reference" className="mb-1.5 block text-sm font-semibold">
               GCash reference number <span className="text-bad">*</span>
             </label>
-            <input
+            <GcashReferenceInput
               id="gcash-reference"
               value={cart.paymentReference}
-              onChange={(e) => cart.setPaymentReference(formatGcashReference(e.target.value))}
-              placeholder="Enter GCash reference number"
-              inputMode="numeric"
-              pattern="[0-9]{4} [0-9]{3} [0-9]{6}"
-              maxLength={15}
+              onChange={cart.setPaymentReference}
               className={inputClass}
               required
             />

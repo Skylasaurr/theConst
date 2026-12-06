@@ -21,9 +21,17 @@ export const shortDateTime = (iso) => {
 
 export const pluralUnit = (unit, qty) => (qty === 1 || /s$/.test(unit) ? unit : `${unit}s`)
 
-export const formatGcashReference = (value) => {
-  const digits = String(value ?? "").replace(/\D/g, "").slice(0, 13)
-  if (digits.length <= 4) return digits
-  if (digits.length <= 7) return `${digits.slice(0, 4)} ${digits.slice(4)}`
-  return `${digits.slice(0, 4)} ${digits.slice(4, 7)} ${digits.slice(7)}`
+// GCash reference numbers are 13 digits, shown as "6028 871 884223".
+export const GCASH_REF_DIGITS = 13
+export const gcashRefDigits = (value) => String(value ?? '').replace(/\D/g, '').slice(0, GCASH_REF_DIGITS)
+export const formatGcashRef = (value) => {
+  const d = gcashRefDigits(value)
+  return [d.slice(0, 4), d.slice(4, 7), d.slice(7)].filter(Boolean).join(' ')
+}
+export const isGcashRefComplete = (value) => gcashRefDigits(value).length === GCASH_REF_DIGITS
+// For display: format GCash references; leave other methods (and odd legacy values) untouched.
+export const displayReference = (method, reference) => {
+  const ref = String(reference ?? '').trim()
+  if (method !== 'GCash') return ref
+  return String(ref).replace(/\D/g, '').length === GCASH_REF_DIGITS && /^[\d\s]+$/.test(ref) ? formatGcashRef(ref) : ref
 }

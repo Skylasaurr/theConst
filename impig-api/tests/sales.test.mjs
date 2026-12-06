@@ -120,3 +120,13 @@ test("a completed sale broadcasts a live update", async () => {
     await reader.cancel();
   }
 });
+
+test("GCash sales need a 13-digit reference and store it as 0000 000 000000", async () => {
+  reset();
+  for (const bad of ["6028 871 88422", "6028 871 8842234", "6028 871 88422A", "abcdefghijklm"]) {
+    assert.equal((await sell({ items: [line(1, 1)], method: "GCash", paymentReference: bad })).status, 400, bad);
+  }
+  const res = await sell({ items: [line(1, 1)], method: "GCash", paymentReference: "6028871884223" });
+  assert.equal(res.status, 201);
+  assert.equal((await res.json()).payment.reference, "6028 871 884223");
+});

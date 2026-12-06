@@ -32,3 +32,11 @@ export const dateOnly = (value) => {
     throw new HttpError(400, "Date must use YYYY-MM-DD.");
   return s;
 };
+
+// GCash reference numbers are exactly 13 digits; stored/displayed as "6028 871 884223".
+export const gcashReference = (value, label = "GCash reference number") => {
+  const digits = String(value ?? "").replace(/\D/g, "");
+  if (digits.length !== 13 || !/^[\d\s]+$/.test(String(value).trim()))
+    throw new HttpError(400, `${label} must be exactly 13 digits.`);
+  return `${digits.slice(0, 4)} ${digits.slice(4, 7)} ${digits.slice(7)}`;
+};
