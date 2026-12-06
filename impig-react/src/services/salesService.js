@@ -85,8 +85,11 @@ export const validateCheckout = ({ items, products, method, received, paymentRef
       return `Cash received is short by ${peso(roundMoney(total - amount))}.`
     }
   }
-  if (method === 'GCash' && !String(paymentReference ?? '').trim()) {
-    return 'Enter the GCash reference number.'
+  if (method === 'GCash') {
+    if (!String(paymentReference ?? '').trim()) return 'Enter the GCash reference number.'
+    if (!/^\d{13}$/.test(String(paymentReference).replace(/\D/g, ''))) {
+      return 'GCash reference number must contain exactly 13 digits.'
+    }
   }
   if (method === 'Other E-Payment') {
     if (!String(otherPaymentName ?? '').trim()) return 'Enter the actual payment method name.'

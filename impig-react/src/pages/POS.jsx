@@ -10,7 +10,7 @@ import MySalesPanel from "../components/pos/MySalesPanel";
 import ReceiptModal from "../components/pos/ReceiptModal";
 import useLoading from "../hooks/useLoading";
 import { POS_PAGE_SIZE } from "../constants/sales";
-import { peso } from "../utils/format";
+import { formatGcashReference, peso } from "../utils/format";
 import { searchProducts } from "../services/productService";
 import { newestFirst, validateCheckout } from "../services/salesService";
 import { pendingVoidSaleIds } from "../services/requestService";
@@ -121,6 +121,10 @@ export default function POS({ data, cart, user, notify }) {
   const savePaymentEdit = async (e) => {
     e.preventDefault();
     if (!paymentTarget || !paymentReference.trim()) return;
+    if (paymentTarget.payment?.method === "GCash") {
+      const digits = paymentReference.replace(/\D/g, "");
+      if (!/^\d{13}$/.test(digits)) return;
+    }
     if (!(await data.updateSalePayment(paymentTarget.id, paymentReference.trim(), otherPaymentName.trim()))) return;
     notify("Payment reference updated");
     closePaymentEdit();
@@ -261,7 +265,11 @@ export default function POS({ data, cart, user, notify }) {
             onRequestVoid={setVoidTarget}
             onEditPayment={(sale) => {
               setPaymentTarget(sale);
-              setPaymentReference(sale.payment?.reference ?? "");
+              setPaymentReference(
+                sale.payment?.method === "GCash"
+                  ? formatGcashReference(sale.payment?.reference)
+                  : (sale.payment?.reference ?? ""),
+              );
               setOtherPaymentName(sale.payment?.otherMethod ?? "");
             }}
           />
@@ -295,7 +303,19 @@ export default function POS({ data, cart, user, notify }) {
             )}
             <label className="block text-sm font-semibold">
               Reference number
-              <input className={`${inputClass} mt-1`} value={paymentReference} onChange={(e) => setPaymentReference(e.target.value)} required />
+              <input
+                className={`${inputClass} mt-1`}
+                value={paymentReference}
+                onChange={(e) => setPaymentReference(
+                  paymentTarget.payment?.method === "GCash"
+                    ? formatGcashReference(e.target.value)
+                    : e.target.value,
+                )}
+                inputMode={paymentTarget.payment?.method === "GCash" ? "numeric" : "text"}
+                pattern={paymentTarget.payment?.method === "GCash" ? "[0-9]{4} [0-9]{3} [0-9]{6}" : undefined}
+                maxLength={paymentTarget.payment?.method === "GCash" ? 15 : undefined}
+                required
+              />
             </label>
             <div className="mt-4 flex justify-end gap-2">
               <Button variant="ghost" onClick={closePaymentEdit}>Cancel</Button>

@@ -7,6 +7,12 @@ import { createSale, parseSaleRequest } from "../services/salesService.js";
 
 const router = Router();
 
+const normalizeGcashReference = (value) => {
+  const digits = String(value ?? "").replace(/\D/g, "");
+  if (!/^\d{13}$/.test(digits)) throw new HttpError(400, "GCash reference number must contain exactly 13 digits.");
+  return `${digits.slice(0, 4)} ${digits.slice(4, 7)} ${digits.slice(7)}`;
+};
+
 router.post("/sales", sellers, route(async (req, res) => {
   const request = parseSaleRequest(req.body);
   const sale = await withTransaction((conn) => createSale(conn, req.user, request));
@@ -16,7 +22,7 @@ router.post("/sales", sellers, route(async (req, res) => {
 router.patch("/sales/:id/payment-reference", sellers, route(async(req,res)=>{
   const ref=String(req.params.id).replace(/^R-/,"");
   const saleNo=positiveInt(ref,"Sale ID");
-  const reference=text(req.body.reference,"Payment reference",100);
+  let reference=text(req.body.reference,"Payment reference",100);
   await withTransaction(async(conn)=>{
     const [[sale]]=await conn.query(
       "SELECT transaction_id,user_id,remarks,payment_reference,payment_method_name,voided_at,payment_status FROM business_transaction WHERE (transaction_number=? OR transaction_id=?) AND transaction_type='Sale' FOR UPDATE",
@@ -27,6 +33,7 @@ router.patch("/sales/:id/payment-reference", sellers, route(async(req,res)=>{
     const remarks=String(sale.remarks??"");
     const method=remarks.match(/^Payment:\s*([^;]+)/)?.[1]?.trim()??"Cash";
     if(!["GCash","Other E-Payment"].includes(method)) throw new HttpError(400,"Only electronic payment references can be edited.");
+    if(method==="GCash") reference=normalizeGcashReference(reference);
     const oldReference=sale.payment_reference??remarks.match(/Reference:\s*([^;]+)/)?.[1]?.trim()??"";
     const oldOtherMethod=sale.payment_method_name??remarks.match(/OtherMethod:\s*([^;]+)/)?.[1]?.trim()??"";
     const newOtherMethod=method==="Other E-Payment"?text(req.body.otherPaymentName,"Payment method name",100):"";

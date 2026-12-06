@@ -6,6 +6,12 @@ import { aggregateSaleQuantities } from "./saleValidation.js";
 
 const METHODS = ["Cash", "GCash", "Other E-Payment"];
 
+const normalizeGcashReference = (value) => {
+  const digits = String(value ?? "").replace(/\D/g, "");
+  if (!/^\d{13}$/.test(digits)) throw new HttpError(400, "GCash reference number must contain exactly 13 digits.");
+  return `${digits.slice(0, 4)} ${digits.slice(4, 7)} ${digits.slice(7)}`;
+};
+
 
 export function parseSaleRequest(body = {}) {
   const items = Array.isArray(body.items) ? body.items : [];
@@ -14,8 +20,9 @@ export function parseSaleRequest(body = {}) {
   const method = body.method;
   if (!METHODS.includes(method)) throw new HttpError(400, "Payment method is invalid.");
 
-  const paymentReference = String(body.paymentReference ?? "").trim().slice(0, 100);
+  let paymentReference = String(body.paymentReference ?? "").trim().slice(0, 100);
   if (method !== "Cash" && !paymentReference) throw new HttpError(400, "Payment reference is required.");
+  if (method === "GCash") paymentReference = normalizeGcashReference(paymentReference);
   const otherPaymentName = method === "Other E-Payment" ? text(body.otherPaymentName, "Payment method name", 100) : null;
 
   let quantities;
